@@ -97,16 +97,16 @@ export const STATUS_LABEL = {
 export const NAV = {
   super: [
     ['dashboard', '🧭', 'Tableau de bord'],
+    ['global', '📊', 'Synthèse globale'],
     ['schools', '🏫', 'Écoles'],
     ['users', '👥', 'Utilisateurs'],
-    ['global', '📊', 'Synthèse globale'],
     ['exports', '⇄', 'Exports & fusion'],
     ['settings', '⚙️', 'Paramètres'],
   ],
   admin: [
     ['dashboard', '🧭', 'Tableau de bord'],
-    ['supervision', '✅', 'Supervision des saisies'],
     ['global', '📊', 'Synthèse globale'],
+    ['supervision', '✅', 'Supervision des saisies'],
     ['synthesis', '🏫', 'Synthèse par école'],
     ['exports', '⇄', 'Exports & fusion'],
   ],
