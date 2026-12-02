@@ -173,17 +173,18 @@ export default function DashboardView() {
       <p className="sub">Effectifs de toutes les écoles, répartition par genre, par district et par âge.</p>
 
       <div className="dash-kpis">
-        <Kpi icon="bx-group" label="Candidats inscrits" value={fmt(totals.total)} hint={`${rows.length} école${rows.length > 1 ? 's' : ''} · ${districtRows.length} district${districtRows.length > 1 ? 's' : ''}`} />
-        <Kpi icon="bx-female" label="Filles" value={fmt(totals.F)} hint={`${share(totals.F, totals.total)} % de l’effectif`} />
-        <Kpi icon="bx-male" label="Garçons" value={fmt(totals.M)} hint={`${share(totals.M, totals.total)} % de l’effectif`} />
-        <Kpi icon="bx-user-circle" label="Non renseigné" value={fmt(totals.other)} hint={totals.other ? 'Genre à compléter' : 'Aucune donnée manquante'} />
-        <Kpi icon="bx-buildings" label="Écoles" value={fmt(rows.length)} hint="Établissements affichés" />
-        <Kpi icon="bx-map-alt" label="Districts" value={fmt(districtRows.length)} hint="Zones couvertes" />
+        <Kpi tone="violet" icon="bx-group" label="Candidats inscrits" value={fmt(totals.total)} hint={`${rows.length} école${rows.length > 1 ? 's' : ''} · ${districtRows.length} district${districtRows.length > 1 ? 's' : ''}`} />
+        <Kpi tone="rose" icon="bx-female" label="Filles" value={fmt(totals.F)} hint={`${share(totals.F, totals.total)} % de l’effectif`} />
+        <Kpi tone="blue" icon="bx-male" label="Garçons" value={fmt(totals.M)} hint={`${share(totals.M, totals.total)} % de l’effectif`} />
+        <Kpi tone="slate" icon="bx-user-circle" label="Non renseigné" value={fmt(totals.other)} hint={totals.other ? 'Genre à compléter' : 'Aucune donnée manquante'} />
+        <Kpi tone="amber" icon="bx-buildings" label="Écoles" value={fmt(rows.length)} hint="Établissements affichés" />
+        <Kpi tone="teal" icon="bx-map-alt" label="Districts" value={fmt(districtRows.length)} hint="Zones couvertes" />
       </div>
 
       <Card
         title="Filtres"
         icon="bx-slider-alt"
+        tone="slate"
         actions={<button className="btn" onClick={reset}><i className="bx bx-reset" aria-hidden="true" /> Réinitialiser</button>}
       >
         <div className="grid-4 form-row">
@@ -214,7 +215,7 @@ export default function DashboardView() {
       </Card>
 
       <div className="dash-charts">
-        <Card title="Répartition par genre" icon="bx-pie-chart-alt-2">
+        <Card title="Répartition par genre" icon="bx-pie-chart-alt-2" tone="rose">
           <div className="donut-layout">
             <DonutChart segments={genreSegments} total={totals.total} centerLabel="candidats" />
             <ul className="chart-legend">
@@ -234,7 +235,7 @@ export default function DashboardView() {
           </div>
         </Card>
 
-        <Card title="Effectifs par district" icon="bx-bar-chart-alt-2" actions={<GenderLegend />}>
+        <Card title="Effectifs par district" icon="bx-bar-chart-alt-2" tone="indigo" actions={<GenderLegend />}>
           {districtBars.length
             ? <BarChart items={districtBars} series={[{ key: 'F', label: 'Filles', color: GENRE_COLORS.F }, { key: 'M', label: 'Garçons', color: GENRE_COLORS.M }]} />
             : <ChartEmpty />}
@@ -243,12 +244,12 @@ export default function DashboardView() {
       </div>
 
       <div className="dash-charts">
-        <Card title="Pyramide des âges" icon="bx-pyramid" actions={<span className="mini">au {refLabel}</span>}>
+        <Card title="Pyramide des âges" icon="bx-pyramid" tone="teal" actions={<span className="mini">au {refLabel}</span>}>
           <Pyramid rows={pyramidRows} unknown={ageUnknown} />
           <p className="mini chart-note">Filles à gauche, garçons à droite — âge calculé à partir de la date de naissance.</p>
         </Card>
 
-        <Card title="Écoles les plus peuplées" icon="bx-buildings">
+        <Card title="Écoles les plus peuplées" icon="bx-buildings" tone="amber">
           {topSchools.length
             ? <RankedBars items={topSchools} max={topSchoolsMax} />
             : <ChartEmpty icon="bx-buildings" text="Aucun candidat enregistré." />}
@@ -259,6 +260,7 @@ export default function DashboardView() {
       <Card
         title="Candidats par district selon le genre"
         icon="bx-map-alt"
+        tone="cyan"
         actions={<button className="btn" onClick={exportDistricts}><i className="bx bx-download" aria-hidden="true" /> Export CSV</button>}
       >
         {districtRows.length ? (
@@ -308,6 +310,7 @@ export default function DashboardView() {
       <Card
         title={`Candidats de toutes les écoles (${sortedRows.length})`}
         icon="bx-table"
+        tone="blue"
         actions={<button className="btn" onClick={exportSchools}><i className="bx bx-download" aria-hidden="true" /> Export CSV</button>}
       >
         {sortedRows.length ? (

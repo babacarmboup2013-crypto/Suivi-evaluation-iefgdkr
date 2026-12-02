@@ -4,9 +4,9 @@ export function Badge({ children, tone = '' }) {
   return <span className={`badge ${tone}`}>{children}</span>
 }
 
-export function Card({ title, actions, children, className = '', icon }) {
+export function Card({ title, actions, children, className = '', icon, tone = 'blue' }) {
   return (
-    <section className={`card ${className}`}>
+    <section className={`card tone-${tone} ${className}`}>
       {(title || actions) && (
         <div className="card-head">
           {title && (
@@ -23,9 +23,9 @@ export function Card({ title, actions, children, className = '', icon }) {
   )
 }
 
-export function Kpi({ label, value, hint, icon }) {
+export function Kpi({ label, value, hint, icon, tone = 'blue' }) {
   return (
-    <div className={`kpi ${icon ? 'has-icon' : ''}`}>
+    <div className={`kpi tone-${tone} ${icon ? 'has-icon' : ''}`}>
       {icon && <span className="kpi-icon"><i className={`bx ${icon}`} aria-hidden="true" /></span>}
       <div className="kpi-label">{label}</div>
       <div className="kpi-value">{value}</div>

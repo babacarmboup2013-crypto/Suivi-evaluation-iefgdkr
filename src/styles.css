@@ -249,21 +249,35 @@ p { margin: 0 0 10px; }
 .gender-total-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--mut); }
 .gender-total-legend b { color: var(--ink); font-weight: 700; }
 
-/* ======================= Tableau de bord : KPI & graphiques ======================= */
+/* ======================= Tableau de bord : jeux de couleurs par rubrique ======================= */
+.tone-blue   { --tone: #2563eb; --tone-ink: #1d4ed8; --tone-1: #eff6ff; --tone-2: #dbeafe; }
+.tone-indigo { --tone: #6366f1; --tone-ink: #4338ca; --tone-1: #eef2ff; --tone-2: #e0e7ff; }
+.tone-violet { --tone: #8b5cf6; --tone-ink: #6d28d9; --tone-1: #f5f3ff; --tone-2: #ede9fe; }
+.tone-rose   { --tone: #db2777; --tone-ink: #be185d; --tone-1: #fdf2f8; --tone-2: #fce7f3; }
+.tone-teal   { --tone: #0d9488; --tone-ink: #0f766e; --tone-1: #f0fdfa; --tone-2: #ccfbf1; }
+.tone-amber  { --tone: #d97706; --tone-ink: #b45309; --tone-1: #fffbeb; --tone-2: #fef3c7; }
+.tone-cyan   { --tone: #0891b2; --tone-ink: #0e7490; --tone-1: #ecfeff; --tone-2: #cffafe; }
+.tone-orange { --tone: #ea580c; --tone-ink: #c2410c; --tone-1: #fff7ed; --tone-2: #ffedd5; }
+.tone-slate  { --tone: #64748b; --tone-ink: #475569; --tone-1: #f8fafc; --tone-2: #e2e8f0; }
+
 .card-head h2 { display: flex; align-items: center; gap: 9px; }
 .card-ico {
   width: 26px; height: 26px; border-radius: 8px; flex: none;
   display: grid; place-items: center; font-size: 15px;
-  color: var(--primary-600); background: linear-gradient(150deg, #eff6ff, #dbeafe);
+  color: var(--tone-ink, var(--primary-600));
+  background: linear-gradient(150deg, var(--tone-1, #eff6ff), var(--tone-2, #dbeafe));
 }
 .kpi { transition: box-shadow .15s, transform .15s; }
 .kpi:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.kpi::before { background: var(--tone, var(--primary)); }
+.kpi-label::before { background: var(--tone, var(--primary)); }
 .kpi.has-icon { padding-right: 54px; }
 .kpi-icon {
   position: absolute; top: 13px; right: 13px;
   width: 34px; height: 34px; border-radius: 10px;
   display: grid; place-items: center; font-size: 19px;
-  color: var(--primary-600); background: linear-gradient(150deg, #eff6ff, #dbeafe);
+  color: var(--tone-ink, var(--primary-600));
+  background: linear-gradient(150deg, var(--tone-1, #eff6ff), var(--tone-2, #dbeafe));
 }
 .dash-kpis {
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
