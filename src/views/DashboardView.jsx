@@ -172,13 +172,16 @@ export default function DashboardView() {
       <h1>Tableau de bord des candidats</h1>
       <p className="sub">Effectifs de toutes les écoles, répartition par genre, par district et par âge.</p>
 
-      <div className="dash-kpis">
-        <Kpi tone="violet" icon="bx-group" label="Candidats inscrits" value={fmt(totals.total)} hint={`${rows.length} école${rows.length > 1 ? 's' : ''} · ${districtRows.length} district${districtRows.length > 1 ? 's' : ''}`} />
-        <Kpi tone="rose" icon="bx-female" label="Filles" value={fmt(totals.F)} hint={`${share(totals.F, totals.total)} % de l’effectif`} />
-        <Kpi tone="blue" icon="bx-male" label="Garçons" value={fmt(totals.M)} hint={`${share(totals.M, totals.total)} % de l’effectif`} />
-        <Kpi tone="slate" icon="bx-user-circle" label="Non renseigné" value={fmt(totals.other)} hint={totals.other ? 'Genre à compléter' : 'Aucune donnée manquante'} />
+      <div className="dash-kpis dash-kpis-top">
         <Kpi tone="amber" icon="bx-buildings" label="Écoles" value={fmt(rows.length)} hint="Établissements affichés" />
         <Kpi tone="teal" icon="bx-map-alt" label="Districts" value={fmt(districtRows.length)} hint="Zones couvertes" />
+      </div>
+
+      <div className="dash-kpis dash-kpis-main">
+        <Kpi tone="violet" icon="bx-group" label="Candidats inscrits" value={fmt(totals.total)} hint={`${rows.length} école${rows.length > 1 ? 's' : ''} · ${districtRows.length} district${districtRows.length > 1 ? 's' : ''}`} />
+        <Kpi tone="rose" icon="bx-female" label="Effectifs filles" value={fmt(totals.F)} hint={`${share(totals.F, totals.total)} % de l’effectif`} />
+        <Kpi tone="blue" icon="bx-male" label="Effectifs garçons" value={fmt(totals.M)} hint={`${share(totals.M, totals.total)} % de l’effectif`} />
+        <Kpi tone="slate" icon="bx-user-circle" label="Non renseigné" value={fmt(totals.other)} hint={totals.other ? 'Genre à compléter' : 'Aucune donnée manquante'} />
       </div>
 
       <Card
