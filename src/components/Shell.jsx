@@ -127,6 +127,7 @@ export default function Shell() {
           </div>
         </header>
         <main className="content"><View /></main>
+        <footer className="app-foot">Copyright@2026-Suivievaluation-built by CNIEF</footer>
       </div>
 
       <div id="toast">

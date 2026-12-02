@@ -149,6 +149,16 @@ button { cursor: pointer; }
   padding: 24px 24px 40px; max-width: 1500px; width: 100%;
   color: var(--ink); font-size: 14px; line-height: 1.45;
 }
+.app-foot {
+  margin-top: auto; flex: none;
+  padding: 14px 24px 18px; max-width: 1500px; width: 100%;
+  border-top: 1px solid var(--line-soft);
+  font-size: 10.5px; letter-spacing: .06em; text-align: center;
+  color: var(--ink-400);
+}
+@media (max-width: 760px) {
+  .app-foot { padding-left: 16px; padding-right: 16px; text-align: left; }
+}
 
 /* ======================= Typographie ======================= */
 h1 {
@@ -761,7 +771,7 @@ tbody tr:hover { background: var(--soft); }
 /* ======================= Impression ======================= */
 @media print {
   body { background: #fff; font-size: 11px; }
-  .sidebar, .topbar, .no-print, .tabs, .btn, #toast { display: none !important; }
+  .sidebar, .topbar, .no-print, .tabs, .btn, #toast, .app-foot { display: none !important; }
   .content { padding: 0; max-width: none; }
   .card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; }
   .table-wrap { max-height: none; overflow: visible; }
