@@ -10,16 +10,16 @@ async function findUserByPassword(users, email, password) {
   return null
 }
 
-const IconMail = () => (
-  <svg className="i-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="2" y="4" width="20" height="16" rx="2" />
-    <path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7" />
+const IconUser = () => (
+  <svg className="login-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+    <circle cx="12" cy="7" r="4" />
   </svg>
 )
-const IconKey = () => (
-  <svg className="i-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
-    <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+const IconLock = () => (
+  <svg className="login-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="4" y="10" width="16" height="11" rx="2.6" />
+    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
   </svg>
 )
 const IconEye = ({ off }) => (
@@ -31,12 +31,6 @@ const IconEye = ({ off }) => (
     {off && <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />}
   </svg>
 )
-const IconArrow = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M5 12h14" />
-    <path d="m12 5 7 7-7 7" />
-  </svg>
-)
 
 export default function Login() {
   const { db, login, sync, syncNow } = useApp()
@@ -44,6 +38,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [showPw, setShowPw] = useState(false)
+  const [help, setHelp] = useState(false)
 
   const submit = async (e) => {
     e.preventDefault()
@@ -74,66 +69,62 @@ export default function Login() {
 
   return (
     <div className="login-page">
-      <span className="login-glow login-glow-1" aria-hidden="true" />
-      <span className="login-glow login-glow-2" aria-hidden="true" />
+      <div className="login-bg" aria-hidden="true" />
 
       <div className="login-shell">
         <div className="login-card">
-          <header className="login-hero">
-            <span className="login-hero-lines" aria-hidden="true" />
-            <div className="login-logo">IG</div>
-            <div className="login-brandtext">
-              <span>Suivi-évaluation</span>
-              <strong>IGDKR</strong>
+          <header className="login-top">
+            <div className="login-brand">
+              <span className="login-logo">IG</span>
+              <span className="login-brandtext">
+                <small>Suivi-évaluation</small>
+                <strong>IGDKR</strong>
+              </span>
             </div>
-            <span className="login-hero-tag">Pilotage CM2 · APC</span>
           </header>
 
-          <div className="login-card-inner">
-            <h2>Connexion</h2>
-            <p className="login-lead">
-              Ministère de l'Éducation nationale — accédez à votre espace de pilotage pédagogique.
+          <div className="login-body">
+            <h1 className="login-title">Connexion</h1>
+            <p className="login-sub">
+              Votre espace de pilotage pédagogique.
             </p>
 
-            <form onSubmit={submit}>
+            <form onSubmit={submit} noValidate>
               <div className="login-field">
-                <label htmlFor="login-email">E-mail professionnel</label>
-                <div className="login-input">
-                  <IconMail />
-                  <input
-                    id="login-email"
-                    type="email"
-                    placeholder="prenom.nom@education.sn"
-                    value={email}
-                    onChange={(e) => { setEmail(e.target.value); setError('') }}
-                    autoComplete="email"
-                    required
-                  />
-                </div>
+                <IconUser />
+                <input
+                  id="login-email"
+                  type="email"
+                  inputMode="email"
+                  placeholder="prenom.nom@education.sn"
+                  aria-label="E-mail professionnel"
+                  value={email}
+                  onChange={(e) => { setEmail(e.target.value); setError('') }}
+                  autoComplete="email"
+                  required
+                />
               </div>
 
               <div className="login-field">
-                <label htmlFor="login-password">Mot de passe</label>
-                <div className="login-input">
-                  <IconKey />
-                  <input
-                    id="login-password"
-                    type={showPw ? 'text' : 'password'}
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => { setPassword(e.target.value); setError('') }}
-                    autoComplete="current-password"
-                    required
-                  />
-                  <button
-                    type="button"
-                    className="login-eye"
-                    onClick={() => setShowPw((v) => !v)}
-                    aria-label={showPw ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-                  >
-                    <IconEye off={!showPw} />
-                  </button>
-                </div>
+                <IconLock />
+                <input
+                  id="login-password"
+                  type={showPw ? 'text' : 'password'}
+                  placeholder="Mot de passe"
+                  aria-label="Mot de passe"
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); setError('') }}
+                  autoComplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  className="login-eye"
+                  onClick={() => setShowPw((v) => !v)}
+                  aria-label={showPw ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                >
+                  <IconEye off={!showPw} />
+                </button>
               </div>
 
               {!sync?.enabled && (
@@ -158,15 +149,31 @@ export default function Login() {
               {error && <div className="note danger login-note">{error}</div>}
 
               <button className="login-submit" type="submit">
-                Se connecter <IconArrow />
+                Se connecter
               </button>
             </form>
 
+            <button
+              type="button"
+              className="login-forgot"
+              onClick={() => setHelp((v) => !v)}
+              aria-expanded={help}
+            >
+              Mot de passe oublié ?
+            </button>
+            {help && (
+              <p className="login-help">
+                La réinitialisation est gérée par votre administrateur. Contactez le responsable
+                de votre district ou l'équipe IGDKR.
+              </p>
+            )}
+
             <p className="login-alt">
-              Pas encore de compte ? <b>Contactez votre administrateur.</b>
+              Pas encore de compte ? <b>Contactez votre administrateur</b>
             </p>
-            <div className="login-foot">Copyright@Correspondantnumérique2026</div>
           </div>
+
+          <div className="login-foot">Copyright@Correspondantnumérique2026</div>
         </div>
 
         <p className="login-legal">République du Sénégal · Ministère de l'Éducation nationale</p>
