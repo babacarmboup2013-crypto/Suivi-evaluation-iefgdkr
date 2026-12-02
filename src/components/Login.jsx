@@ -74,86 +74,102 @@ export default function Login() {
 
   return (
     <div className="login-page">
-      <div className="login-brand">
-        <div className="login-logo">IG</div>
-        <h1>Suivi-évaluation IGDKR</h1>
-        <p>Ministère de l'Éducation nationale · Pilotage CM2 APC</p>
-      </div>
+      <span className="login-glow login-glow-1" aria-hidden="true" />
+      <span className="login-glow login-glow-2" aria-hidden="true" />
 
-      <div className="login-card">
-        <div className="login-card-inner">
-          <h2>Connexion</h2>
-          <p className="login-lead">Accédez à votre espace de pilotage pédagogique IGDKR.</p>
-
-          <form onSubmit={submit}>
-            <div className="login-field">
-              <label htmlFor="login-email">E-mail professionnel</label>
-              <div className="login-input">
-                <IconMail />
-                <input
-                  id="login-email"
-                  type="email"
-                  placeholder="prenom.nom@education.sn"
-                  value={email}
-                  onChange={(e) => { setEmail(e.target.value); setError('') }}
-                  autoComplete="email"
-                  required
-                />
-              </div>
+      <div className="login-shell">
+        <div className="login-card">
+          <header className="login-hero">
+            <span className="login-hero-lines" aria-hidden="true" />
+            <div className="login-logo">IG</div>
+            <div className="login-brandtext">
+              <span>Suivi-évaluation</span>
+              <strong>IGDKR</strong>
             </div>
+            <span className="login-hero-tag">Pilotage CM2 · APC</span>
+          </header>
 
-            <div className="login-field">
-              <label htmlFor="login-password">Mot de passe</label>
-              <div className="login-input">
-                <IconKey />
-                <input
-                  id="login-password"
-                  type={showPw ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => { setPassword(e.target.value); setError('') }}
-                  autoComplete="current-password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="login-eye"
-                  onClick={() => setShowPw((v) => !v)}
-                  aria-label={showPw ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-                >
-                  <IconEye off={!showPw} />
-                </button>
-              </div>
-            </div>
+          <div className="login-card-inner">
+            <h2>Connexion</h2>
+            <p className="login-lead">
+              Ministère de l'Éducation nationale — accédez à votre espace de pilotage pédagogique.
+            </p>
 
-            {!sync?.enabled && (
-              <div className="note warn login-note">
-                Mode local : les comptes ne sont pas partagés entre les appareils. Vérifiez la configuration Supabase du déploiement.
-              </div>
-            )}
-            {sync?.enabled && sync.status === 'error' && (
-              <>
-                <div className="note danger login-note">
-                  Base distante momentanément indisponible. Réessayez dans un instant.
+            <form onSubmit={submit}>
+              <div className="login-field">
+                <label htmlFor="login-email">E-mail professionnel</label>
+                <div className="login-input">
+                  <IconMail />
+                  <input
+                    id="login-email"
+                    type="email"
+                    placeholder="prenom.nom@education.sn"
+                    value={email}
+                    onChange={(e) => { setEmail(e.target.value); setError('') }}
+                    autoComplete="email"
+                    required
+                  />
                 </div>
-                <button
-                  type="button"
-                  className="login-retry"
-                  onClick={() => { setError(''); syncNow() }}
-                >
-                  Réessayer maintenant
-                </button>
-              </>
-            )}
-            {error && <div className="note danger login-note">{error}</div>}
+              </div>
 
-            <button className="login-submit" type="submit">
-              Se connecter <IconArrow />
-            </button>
-          </form>
+              <div className="login-field">
+                <label htmlFor="login-password">Mot de passe</label>
+                <div className="login-input">
+                  <IconKey />
+                  <input
+                    id="login-password"
+                    type={showPw ? 'text' : 'password'}
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => { setPassword(e.target.value); setError('') }}
+                    autoComplete="current-password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="login-eye"
+                    onClick={() => setShowPw((v) => !v)}
+                    aria-label={showPw ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  >
+                    <IconEye off={!showPw} />
+                  </button>
+                </div>
+              </div>
 
-          <div className="login-foot">Copyright@Correspondantnumérique2026</div>
+              {!sync?.enabled && (
+                <div className="note warn login-note">
+                  Mode local : les comptes ne sont pas partagés entre les appareils. Vérifiez la configuration Supabase du déploiement.
+                </div>
+              )}
+              {sync?.enabled && sync.status === 'error' && (
+                <>
+                  <div className="note danger login-note">
+                    Base distante momentanément indisponible. Réessayez dans un instant.
+                  </div>
+                  <button
+                    type="button"
+                    className="login-retry"
+                    onClick={() => { setError(''); syncNow() }}
+                  >
+                    Réessayer maintenant
+                  </button>
+                </>
+              )}
+              {error && <div className="note danger login-note">{error}</div>}
+
+              <button className="login-submit" type="submit">
+                Se connecter <IconArrow />
+              </button>
+            </form>
+
+            <p className="login-alt">
+              Pas encore de compte ? <b>Contactez votre administrateur.</b>
+            </p>
+            <div className="login-foot">Copyright@Correspondantnumérique2026</div>
+          </div>
         </div>
+
+        <p className="login-legal">République du Sénégal · Ministère de l'Éducation nationale</p>
       </div>
     </div>
   )
