@@ -126,6 +126,16 @@ export default function Login() {
               </div>
             </div>
 
+            {!sync?.enabled && (
+              <div className="note warn login-note">
+                Mode local : les comptes ne sont pas partagés entre les appareils. Vérifiez la configuration Supabase du déploiement.
+              </div>
+            )}
+            {sync?.enabled && sync.status === 'error' && (
+              <div className="note danger login-note">
+                Base distante momentanément indisponible. Réessayez dans un instant.
+              </div>
+            )}
             {error && <div className="note danger login-note">{error}</div>}
 
             <button className="login-submit" type="submit">
