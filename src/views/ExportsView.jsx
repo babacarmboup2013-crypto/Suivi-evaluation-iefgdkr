@@ -1,0 +1,119 @@
+import { useState } from 'react'
+import { useApp } from '../context/AppContext'
+import { Card, FileButton } from '../components/ui'
+import { MONTHS, RUBRICS, STATUS_LABEL, TESTS } from '../lib/constants'
+import { recScore, recStatus, testStats, visibleSchools } from '../lib/compute'
+import { downloadFile, mergeInto, toCSV, studentDisplayName } from '../lib/utils'
+
+export default function ExportsView() {
+  const { db, session, updateDB, ui, setUI, toast } = useApp()
+  const schools = visibleSchools(db, session)
+  const [schoolId, setSchoolId] = useState(schools[0]?.id || '')
+
+  const exportGradesCSV = () => {
+    const rows = [['École', 'District', 'Mois', 'Test', 'ID élève', 'Nom élève', 'Genre', ...RUBRICS.map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut', 'Absent']]
+    schools.forEach((s) => MONTHS.forEach((m) => TESTS.forEach((t) => (db.students[s.id] || []).forEach((st) => {
+      const rec = (((db.grades[s.id] || {})[m] || {})[t.k] || {})[st.id] || {}
+      const score = recScore(rec)
+      rows.push([
+        s.name, s.district ?? s.zone ?? '', m, t.label, st.id, studentDisplayName(st), st.genre === 'M' ? 'M' : st.genre === 'F' ? 'F' : '',
+        ...RUBRICS.map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])),
+        score.score, score.pct, STATUS_LABEL[recStatus(rec)], rec.absent ? 'Oui' : 'Non',
+      ])
+    }))))
+    downloadFile('notes_cm2_complet.csv', toCSV(rows), 'text/csv;charset=utf-8')
+  }
+
+  const exportSupervisionCSV = () => {
+    const month = ui.supMonth
+    const rows = [['École', 'District', 'Élèves', ...TESTS.map((t) => `${t.label} (notés/total)`)]]
+    schools.forEach((s) => rows.push([
+      s.name, s.district ?? s.zone ?? '', (db.students[s.id] || []).length,
+      ...TESTS.map((t) => { const c = testStats(db, s.id, month, t.k); return `${c.done}/${c.total}` }),
+    ]))
+    downloadFile(`supervision_${month}.csv`, toCSV(rows), 'text/csv;charset=utf-8')
+  }
+
+  const exportSchoolsCSV = () => {
+    downloadFile('ecoles_cm2.csv', toCSV([
+      ['Nom', 'District', 'Directeur', 'ID'],
+      ...schools.map((s) => [s.name, s.district ?? s.zone ?? '', s.director, s.id]),
+    ]), 'text/csv;charset=utf-8')
+  }
+
+  const exportFull = () => {
+    downloadFile('cm2_backup_complete.json', JSON.stringify({ type: 'cm2-full', exported: new Date().toISOString(), data: db }, null, 2), 'application/json')
+  }
+
+  const mergeFile = (text, name) => {
+    try {
+      const parsed = JSON.parse(text)
+      if (parsed.type === 'cm2-full') updateDB((d) => mergeInto(d, parsed.data || parsed))
+      else if (parsed.type === 'cm2-school') {
+        updateDB((d) => {
+          const sid = parsed.schoolId
+          if (!d.schools.some((s) => s.id === sid) && parsed.school) d.schools.push(parsed.school)
+          mergeInto(d.students, { [sid]: parsed.students || [] })
+          mergeInto(d.grades, { [sid]: parsed.grades || {} })
+          mergeInto(d.locks, { [sid]: parsed.locks || {} })
+        })
+      } else throw new Error('fichier non reconnu')
+      toast(`Fusion effectuée : ${name}`, 'ok')
+    } catch (e) {
+      toast(`Fusion impossible : ${e.message}`, 'err')
+    }
+  }
+
+  return (
+    <>
+      <h1>Exports & fusion</h1>
+      <p className="sub">Échanger les données avec les écoles et produire les états de synthèse.</p>
+
+      <div className="grid-2">
+        <Card title="Exporter">
+          <div className="row" style={{ marginBottom: 12 }}>
+            <button className="btn primary" onClick={exportGradesCSV}>⬇ Toutes les notes (.csv)</button>
+            <button className="btn" onClick={exportSupervisionCSV}>⬇ Supervision (.csv)</button>
+            <button className="btn" onClick={exportSchoolsCSV}>⬇ Écoles (.csv)</button>
+            <button className="btn" onClick={exportFull}>⬇ Sauvegarde complète (.json)</button>
+          </div>
+          <div className="note">Fichiers CSV compatibles Excel (séparateur « ; », UTF-8 avec BOM).</div>
+        </Card>
+
+        <Card title="Importer / fusionner">
+          <div className="row" style={{ marginBottom: 12 }}>
+            <FileButton label="⬆ Fichier école (.json)" accept=".json,application/json" onFile={mergeFile} />
+            <FileButton label="⬆ Sauvegarde complète (.json)" accept=".json,application/json" onFile={mergeFile} />
+          </div>
+          <div className="note warn">La fusion ajoute les écoles, élèves et notes absents sans écraser les saisies déjà présentes.</div>
+        </Card>
+      </div>
+
+      <Card title="Exporter une école">
+        <div className="row">
+          <select value={schoolId} onChange={(e) => setSchoolId(e.target.value)}>
+            {schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <button className="btn" disabled={!schoolId} onClick={() => {
+            const school = schools.find((s) => s.id === schoolId)
+            downloadFile(`ecole_${school.name.replace(/[^\w-]/g, '_')}.json`, JSON.stringify({
+              type: 'cm2-school', exported: new Date().toISOString(), schoolId,
+              school, students: db.students[schoolId] || [],
+              grades: db.grades[schoolId] || {}, locks: db.locks[schoolId] || {},
+            }, null, 2), 'application/json')
+          }}>⬇ JSON de l’école</button>
+          <button className="btn" disabled={!schoolId} onClick={() => {
+            const school = schools.find((s) => s.id === schoolId)
+            const rows = [['Mois', 'Test', 'Élève', 'Genre', ...RUBRICS.map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut']]
+            MONTHS.forEach((m) => TESTS.forEach((t) => (db.students[schoolId] || []).forEach((st) => {
+              const rec = (((db.grades[schoolId] || {})[m] || {})[t.k] || {})[st.id] || {}
+              const score = recScore(rec)
+              rows.push([m, t.label, studentDisplayName(st), st.genre === 'M' ? 'M' : st.genre === 'F' ? 'F' : '', ...RUBRICS.map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])), score.score, score.pct, STATUS_LABEL[recStatus(rec)]])
+            })))
+            downloadFile(`ecole_${school.name.replace(/[^\w-]/g, '_')}_notes.csv`, toCSV(rows), 'text/csv;charset=utf-8')
+          }}>⬇ CSV de l’école</button>
+        </div>
+      </Card>
+    </>
+  )
+}

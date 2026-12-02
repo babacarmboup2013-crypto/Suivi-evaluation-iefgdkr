@@ -1,0 +1,145 @@
+import { useState } from 'react'
+import { useApp } from '../context/AppContext'
+import { Modal } from './ui'
+import { NAV, ROLE_LABEL } from '../lib/constants'
+import { hashPassword, verifyPassword } from '../lib/crypto'
+import { schoolById } from '../lib/compute'
+import DashboardView from '../views/DashboardView'
+import SchoolsView from '../views/SchoolsView'
+import UsersView from '../views/UsersView'
+import SettingsView from '../views/SettingsView'
+import GlobalView from '../views/GlobalView'
+import SupervisionView from '../views/SupervisionView'
+import SynthesisView from '../views/SynthesisView'
+import StudentsView from '../views/StudentsView'
+import GradesView from '../views/GradesView'
+import ExportsView from '../views/ExportsView'
+
+const VIEWS = {
+  dashboard: DashboardView,
+  schools: SchoolsView,
+  users: UsersView,
+  settings: SettingsView,
+  global: GlobalView,
+  supervision: SupervisionView,
+  synthesis: SynthesisView,
+  mysynthesis: SynthesisView,
+  students: StudentsView,
+  grades: GradesView,
+  exports: ExportsView,
+}
+
+// Icônes Boxicons — même bibliothèque que l'interface du SIRH
+const ICONS = {
+  dashboard: 'bx-grid-alt',
+  schools: 'bx-buildings',
+  users: 'bx-group',
+  global: 'bx-bar-chart-alt-2',
+  exports: 'bx-transfer-alt',
+  settings: 'bx-cog',
+  supervision: 'bx-check-shield',
+  synthesis: 'bx-school',
+  mysynthesis: 'bx-line-chart',
+  students: 'bx-id-card',
+  grades: 'bx-edit-alt',
+}
+
+export default function Shell() {
+  const { db, session, view, setView, updateDB, logout, toast, toasts, sync } = useApp()
+  const [pwOpen, setPwOpen] = useState(false)
+  const [pw, setPw] = useState({ old: '', next: '', confirm: '' })
+
+  const links = NAV[session.role] || []
+  const current = links.find((item) => item[0] === view) || links[0]
+  const View = VIEWS[view] || VIEWS[current?.[0]] || (() => null)
+  const schoolName = session.schoolId ? schoolById(db, session.schoolId)?.name || '' : ''
+  const displayName = session.name || session.email || session.username || 'Compte'
+  const initials = String(displayName).slice(0, 2).toUpperCase()
+
+  const changePassword = async () => {
+    const currentPassword = session.role === 'super'
+      ? db.super.password
+      : db.users.find((u) => u.id === session.userId)?.password
+    if (!await verifyPassword(pw.old, currentPassword)) { toast('Mot de passe actuel incorrect', 'err'); return false }
+    if (!pw.next || pw.next !== pw.confirm) { toast('Les nouveaux mots de passe ne correspondent pas', 'err'); return false }
+    const hashed = await hashPassword(pw.next)
+    updateDB((d) => {
+      if (session.role === 'super') d.super.password = hashed
+      else {
+        const u = d.users.find((x) => x.id === session.userId)
+        if (u) u.password = hashed
+      }
+    })
+    setPw({ old: '', next: '', confirm: '' })
+    toast('Mot de passe modifié', 'ok')
+  }
+
+  return (
+    <div id="app">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-logo">IG</div>
+          <div>
+            <b>Suivi-évaluation IGDKR</b>
+            <small>Pilotage pédagogique APC</small>
+          </div>
+        </div>
+
+        <div className="nav-label">Espace de travail</div>
+        {links.map(([id, icon, label]) => (
+          <button key={id} className={`nav-btn ${view === id ? 'active' : ''}`} onClick={() => setView(id)}>
+            <span className="nav-icon"><i className={`bx ${ICONS[id] || 'bx-circle'}`} /></span>{label}
+          </button>
+        ))}
+
+        <div className="nav-label">Compte</div>
+        <button className="nav-btn" onClick={() => setPwOpen(true)}>
+          <span className="nav-icon"><i className="bx bx-lock-alt" /></span>Mot de passe
+        </button>
+        <button className="nav-btn" onClick={logout}>
+          <span className="nav-icon"><i className="bx bx-log-out" /></span>Déconnexion
+        </button>
+
+        <div className="sidebar-foot">
+          {sync?.enabled ? (
+            <>
+              <span className={`sync-dot ${sync.status}`} />
+              {sync.status === 'error'
+                ? 'Base distante indisponible — cache local actif'
+                : sync.status === 'loading'
+                  ? 'Synchronisation avec la base…'
+                  : `Base synchronisée${sync.lastSync ? ` · ${sync.lastSync.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}`}
+            </>
+          ) : 'Données locales (Supabase non configuré)'}
+        </div>
+      </aside>
+
+      <div className="main">
+        <header className="topbar">
+          <div className="crumb">
+            {current?.[2] || ''}
+            <small>Suivi-évaluation IGDKR · CM2 APC</small>
+          </div>
+          <div className="user">
+            {schoolName && <span className="mini">{schoolName}</span>}
+            <span className="role-pill">{ROLE_LABEL[session.role]}</span>
+            <span className="avatar">{initials}</span>
+          </div>
+        </header>
+        <main className="content"><View /></main>
+      </div>
+
+      <div id="toast">
+        {toasts.map((t) => <div key={t.id} className={`tst ${t.type}`}>{t.message}</div>)}
+      </div>
+
+      {pwOpen && (
+        <Modal title="Changer le mot de passe" onClose={() => setPwOpen(false)} onConfirm={changePassword}>
+          <label className="field"><span>Mot de passe actuel</span><input type="password" value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></label>
+          <label className="field"><span>Nouveau mot de passe</span><input type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
+          <label className="field"><span>Confirmation</span><input type="password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></label>
+        </Modal>
+      )}
+    </div>
+  )
+}

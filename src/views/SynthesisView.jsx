@@ -1,0 +1,148 @@
+import { useApp } from '../context/AppContext'
+import { Badge, Bars, Card, Kpi, LineChart } from '../components/ui'
+import { MONTHS, RUBRICS, STATUS_LABEL, TESTS } from '../lib/constants'
+import {
+  band, diagnose, genderCounts, genderPerf, recMastery, recScore, recStatus, schoolById, schoolMonthAvg,
+  studentsOf, testData, testStats, visibleSchools,
+} from '../lib/compute'
+import { downloadFile, toCSV, studentDisplayName } from '../lib/utils'
+
+export default function SynthesisView() {
+  const { db, session, ui, setUI } = useApp()
+  const schools = visibleSchools(db, session)
+  const isOperator = session.role === 'operator'
+  const sid = isOperator
+    ? session.schoolId
+    : (schools.some((s) => s.id === ui.synSchool) ? ui.synSchool : schools[0]?.id)
+  const school = schoolById(db, sid)
+  const month = ui.synMonth
+
+  if (!school) {
+    return <div className="card"><div className="empty">Aucune école disponible.</div></div>
+  }
+
+  const students = studentsOf(db, sid)
+  const diag = diagnose(db, sid, month)
+  const gt = testStats(db, sid, month, 'GT')
+  const hebdo = TESTS.slice(0, 4).map((t) => testStats(db, sid, month, t.k))
+  const reference = diag.reference
+  const data = testData(db, sid, month, reference)
+  const avg = schoolMonthAvg(db, sid, month)
+  const gCount = genderCounts(students)
+  const gPerf = genderPerf(db, students, sid, month, reference)
+
+  const exportJSON = () => {
+    downloadFile(`ecole_${school.name.replace(/[^\w-]/g, '_')}.json`, JSON.stringify({
+      type: 'cm2-school', exported: new Date().toISOString(),
+      schoolId: sid, school, students: db.students[sid] || [],
+      grades: db.grades[sid] || {}, locks: db.locks[sid] || {},
+    }, null, 2), 'application/json')
+  }
+
+  const exportCSV = () => {
+    const rows = [['Mois', 'Test', 'Élève', 'Genre', ...RUBRICS.map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut']]
+    MONTHS.forEach((m) => TESTS.forEach((t) => studentsOf(db, sid).forEach((st) => {
+      const rec = testData(db, sid, m, t.k)[st.id] || {}
+      const score = recScore(rec)
+      rows.push([
+        m, t.label, studentDisplayName(st), st.genre === 'M' ? 'M' : st.genre === 'F' ? 'F' : '',
+        ...RUBRICS.map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])),
+        score.score, score.pct, STATUS_LABEL[recStatus(rec)],
+      ])
+    })))
+    downloadFile(`ecole_${school.name.replace(/[^\w-]/g, '_')}_notes.csv`, toCSV(rows), 'text/csv;charset=utf-8')
+  }
+
+  return (
+    <>
+      <h1>{isOperator ? 'Ma synthèse' : 'Synthèse par école'} — {school.name}</h1>
+      <p className="sub">
+        {(school.district ?? school.zone) ? `District : ${school.district ?? school.zone} · ` : ''}
+        {school.director ? `Directeur : ${school.director} · ` : ''}
+        Mois :{' '}
+        <select value={month} onChange={(e) => setUI({ ...ui, synMonth: e.target.value })}>
+          {MONTHS.map((m) => <option key={m}>{m}</option>)}
+        </select>
+        {!isOperator && schools.length > 1 && (
+          <> · École :{' '}
+            <select value={sid} onChange={(e) => setUI({ ...ui, synSchool: e.target.value })}>
+              {schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </>
+        )}
+      </p>
+
+      <div className="grid-4" style={{ marginBottom: 16 }}>
+        <Kpi label="Moyenne du mois" value={`${avg} %`} hint={avg ? band(db, avg).label : '—'} />
+        <Kpi label="Élèves" value={students.length} hint={`F: ${gCount.F} · M: ${gCount.M}${gCount.other ? ` · NR: ${gCount.other}` : ''}`} />
+        <Kpi label="Grand Test" value={gt.scored ? `${gt.avg} %` : '—'} hint={`${gt.done}/${gt.total} notés`} />
+        <Kpi label="À remédier" value={diag.need.length} />
+      </div>
+
+      <Card title={`Répartition par genre — ${reference === 'GT' ? 'Grand Test Mensuel' : `Test ${reference}`}`}>
+        <div className="grid-4">
+          <Kpi label="Filles" value={gCount.F} hint={`${students.length ? Math.round((gCount.F / students.length) * 100) : 0} %`} />
+          <Kpi label="Garçons" value={gCount.M} hint={`${students.length ? Math.round((gCount.M / students.length) * 100) : 0} %`} />
+          <Kpi label="Moyenne Filles" value={gPerf.F.scored ? `${gPerf.F.avg} %` : '—'} hint={`${gPerf.F.scored} copies`} />
+          <Kpi label="Moyenne Garçons" value={gPerf.M.scored ? `${gPerf.M.avg} %` : '—'} hint={`${gPerf.M.scored} copies`} />
+        </div>
+      </Card>
+
+      <div className="grid-2">
+        <Card title="Évolution hebdomadaire vs Grand Test">
+          <LineChart
+            labels={TESTS.map((t) => t.label)}
+            series={[{ name: 'Moyenne de l’école', color: '#1d4ed8', values: [...hebdo.map((c) => c.avg), gt.avg] }]}
+          />
+        </Card>
+        <Card title={`Maîtrise des rubriques (test : ${reference})`}>
+          <Bars items={RUBRICS.map((r) => ({ label: r.short, value: diag.ra[r.k].avg, color: r.k.endsWith('C') ? '#3b82f6' : '#1d4ed8' }))} />
+        </Card>
+      </div>
+
+      <Card title={`Détail des élèves — ${reference === 'GT' ? 'Grand Test Mensuel' : `Test ${reference}`}`}>
+        {students.length ? (
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Élève</th><th>Total</th><th>%</th><th>Palier</th><th>Rubriques maîtrisées</th><th>Statut</th></tr></thead>
+              <tbody>
+                {students.map((st) => {
+                  const rec = data[st.id]
+                  const score = recScore(rec)
+                  const mastery = recMastery(db, rec)
+                  const status = recStatus(rec)
+                  const b = band(db, score.pct)
+                  return (
+                    <tr key={st.id}>
+                      <td><b>{studentDisplayName(st)}</b></td>
+                      <td className="num">{score.score}/280</td>
+                      <td className="num">{score.pct} %</td>
+                      <td><Badge tone={b.cls}>{b.label}</Badge></td>
+                      <td className="num">{mastery.rub.filter((x) => x === true).length}/8</td>
+                      <td><Badge tone={status}>{STATUS_LABEL[status]}</Badge></td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : <div className="empty">Aucun élève. Ajoutez la liste dans « Mes élèves ».</div>}
+      </Card>
+
+      <Card title="Groupe de besoin — élèves à remédier" actions={
+        <div className="row no-print">
+          <button className="btn" onClick={exportJSON}>⬇ Exporter mon école (.json)</button>
+          <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
+          <button className="btn" onClick={() => window.print()}>🖨 Imprimer / PDF</button>
+        </div>
+      }>
+        {diag.need.length ? (
+          <div className="row">{diag.need.map((st) => <Badge key={st.id} tone="danger">{studentDisplayName(st)}</Badge>)}</div>
+        ) : <p className="mini">Aucun élève identifié comme étant en besoin de remédiation.</p>}
+        <h3 style={{ marginTop: 16 }}>Diagnostic automatique</h3>
+        <ol>{diag.acts.map((a, i) => <li key={i} style={{ marginBottom: 6 }}>{a}</li>)}</ol>
+        {diag.strengths.length > 0 && <p className="mini"><b>Points forts :</b> {diag.strengths.join(' · ')}</p>}
+      </Card>
+    </>
+  )
+}

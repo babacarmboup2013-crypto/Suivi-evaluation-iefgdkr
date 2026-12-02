@@ -1,0 +1,100 @@
+import { DB_KEY, RUBRICS, SCHOOLS_40, SESSION_KEY, schoolSeedId } from './constants'
+
+export function defaultDB() {
+  const thresholds = {}
+  RUBRICS.forEach((r) => { thresholds[r.k] = r.max / 2 })
+  return {
+    version: 2,
+    super: { email: 'cniefgranddakar@education.sn', password: 'admin2026' },
+    thresholds,
+    totalThreshold: 140,
+    bands: { mini: 50, sat: 70, max: 85 },
+    schools: SCHOOLS_40.map(([name, district], i) => ({
+      id: schoolSeedId(i), name, district, director: '',
+    })),
+    users: [],
+    students: {},
+    grades: {},
+    locks: {},
+    meta: { created: new Date().toISOString() },
+  }
+}
+
+function mergeSeedSchools(saved, freshSchools) {
+  const list = Array.isArray(saved.schools) ? saved.schools : []
+  const isPlaceholder = (s) => /^école\s*\d+$/i.test(String(s.name || '').trim())
+  const hasReal = list.some((s) => freshSchools.some((f) => f.name.trim().toLowerCase() === String(s.name || '').trim().toLowerCase()))
+  // Remplace les anciens placeholders « École 01 » par les écoles réelles
+  let out = hasReal ? list : list.filter((s) => !isPlaceholder(s))
+  freshSchools.forEach((f) => {
+    if (!out.some((s) => String(s.name || '').trim().toLowerCase() === f.name.trim().toLowerCase())) out.push(f)
+  })
+  return out
+}
+
+export function loadDB() {
+  try {
+    const raw = localStorage.getItem(DB_KEY)
+    if (!raw) return defaultDB()
+    const saved = JSON.parse(raw)
+    const fresh = defaultDB()
+    const superSaved = saved.super || {}
+    const meta = saved.meta || fresh.meta
+    const seeded = Boolean(meta.schoolsSeeded40)
+    const schools = seeded
+      ? (saved.schools && saved.schools.length ? saved.schools : fresh.schools)
+      : mergeSeedSchools(saved, fresh.schools)
+    return {
+      ...fresh,
+      ...saved,
+      super: {
+        ...fresh.super,
+        ...superSaved,
+        email: superSaved.email || superSaved.username || fresh.super.email,
+      },
+      thresholds: { ...fresh.thresholds, ...(saved.thresholds || {}) },
+      bands: { ...fresh.bands, ...(saved.bands || {}) },
+      students: saved.students || {},
+      grades: saved.grades || {},
+      locks: saved.locks || {},
+      schools,
+      users: (saved.users || []).map((u) => ({ ...u, email: u.email || u.username || '' })),
+      meta: { ...meta, schoolsSeeded40: true },
+    }
+  } catch {
+    return defaultDB()
+  }
+}
+
+export function persistDB(db) {
+  try {
+    localStorage.setItem(DB_KEY, JSON.stringify(db))
+  } catch {
+    // quota exceeded: the UI keeps working in memory
+  }
+}
+
+export function loadSession(db) {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null')
+    if (!s) return null
+    if (s.role === 'super') return s
+    const user = db.users.find((u) => u.id === s.userId)
+    if (!user) return null
+    return {
+      role: user.role,
+      userId: user.id,
+      email: user.email || user.username,
+      name: user.name,
+      schoolId: user.schoolId,
+      scope: user.scope,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function persistSession(session) {
+  if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  else sessionStorage.removeItem(SESSION_KEY)
+}

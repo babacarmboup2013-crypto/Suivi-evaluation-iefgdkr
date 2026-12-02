@@ -1,0 +1,100 @@
+import { deepClone, isObj, mergeInto } from './utils'
+import { hashDBPasswords } from './crypto'
+import { isRemoteEnabled, supabase } from './supabase'
+
+const TABLE = 'app_state'
+const ROW_ID = 'main'
+
+export async function fetchRemoteState() {
+  if (!isRemoteEnabled) return null
+  const { data, error } = await supabase.from(TABLE).select('data').eq('id', ROW_ID).maybeSingle()
+  if (error) throw error
+  return data?.data ?? null
+}
+
+export async function pushRemoteState(db) {
+  if (!isRemoteEnabled) return
+  const safe = await hashDBPasswords(db)
+  const payload = { id: ROW_ID, data: safe }
+  const { error } = await supabase.from(TABLE).upsert(payload, { onConflict: 'id' })
+  if (error) throw error
+  return safe
+}
+
+export async function deleteRemoteState() {
+  if (!isRemoteEnabled) return
+  const { error } = await supabase.from(TABLE).delete().eq('id', ROW_ID)
+  if (error) throw error
+}
+
+export function hasMeaningfulLocalData(db) {
+  return Boolean(
+    (db.users || []).length
+    || Object.keys(db.students || {}).length
+    || Object.keys(db.grades || {}).length
+    || Object.keys(db.locks || {}).length
+  )
+}
+
+function mergeById(localItems = [], remoteItems = []) {
+  const map = new Map()
+  remoteItems.forEach((item) => { if (item?.id) map.set(item.id, deepClone(item)) })
+  localItems.forEach((item) => {
+    if (!item?.id) return
+    if (!map.has(item.id)) map.set(item.id, deepClone(item))
+  })
+  return Array.from(map.values())
+}
+
+function mergeObjectTrees(localObj = {}, remoteObj = {}) {
+  const out = deepClone(remoteObj || {})
+  mergeInto(out, localObj || {})
+  return out
+}
+
+export function mergeStates(local, remote) {
+  const fresh = deepClone(remote)
+  fresh.schools = mergeById(local.schools || [], remote.schools || [])
+  fresh.users = mergeById(local.users || [], remote.users || [])
+  fresh.students = mergeObjectTrees(local.students || {}, remote.students || {})
+  fresh.grades = mergeObjectTrees(local.grades || {}, remote.grades || {})
+  fresh.locks = mergeObjectTrees(local.locks || {}, remote.locks || {})
+  fresh.thresholds = { ...(remote.thresholds || {}), ...(local.thresholds || {}) }
+  fresh.bands = { ...(remote.bands || {}), ...(local.bands || {}) }
+  fresh.totalThreshold = remote.totalThreshold ?? local.totalThreshold
+  if (isObj(local.meta) || isObj(remote.meta)) fresh.meta = { ...(remote.meta || {}), ...(local.meta || {}) }
+  fresh.version = Math.max(Number(local.version || 0), Number(remote.version || 0), 2)
+  return fresh
+}
+
+// Initial sync: remote is source of truth when present; if remote is empty,
+// migrate local data (with hashed passwords) up. If both have data, merge.
+export async function initialSync(localDb) {
+  if (!isRemoteEnabled) return { db: localDb, mode: 'local', pushed: false, merged: false }
+  const remote = await fetchRemoteState()
+  if (!remote) {
+    const toPush = await hashDBPasswords(localDb)
+    await pushRemoteState(toPush)
+    return { db: toPush, mode: 'remote', pushed: true, merged: false }
+  }
+  const localHasData = hasMeaningfulLocalData(localDb)
+  const remoteHasData = hasMeaningfulLocalData(remote)
+  if (localHasData && !remoteHasData) {
+    const toPush = await hashDBPasswords(localDb)
+    await pushRemoteState(toPush)
+    return { db: toPush, mode: 'remote', pushed: true, merged: false }
+  }
+  if (localHasData && remoteHasData) {
+    // Merge to avoid data loss from first device connecting to an existing remote.
+    const merged = mergeStates(await hashDBPasswords(localDb), remote)
+    const toPush = await hashDBPasswords(merged)
+    await pushRemoteState(toPush)
+    return { db: toPush, mode: 'remote', pushed: true, merged: true }
+  }
+  // Remote has data (or both empty) - use remote, but hash any legacy passwords it contains.
+  const normalized = await hashDBPasswords(remote)
+  if (JSON.stringify(normalized) !== JSON.stringify(remote)) {
+    await pushRemoteState(normalized)
+  }
+  return { db: normalized, mode: 'remote', pushed: false, merged: false }
+}
