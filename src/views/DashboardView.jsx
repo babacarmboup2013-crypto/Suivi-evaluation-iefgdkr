@@ -1,12 +1,55 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Card, Kpi } from '../components/ui'
+import { BarChart, DonutChart, GENRE_COLORS, Pyramid, RankedBars } from '../components/charts'
 import { DISTRICTS } from '../lib/constants'
 import { genderCounts, studentsOf, visibleSchools } from '../lib/compute'
-import { downloadFile, toCSV } from '../lib/utils'
+import { downloadFile, fmt, toCSV } from '../lib/utils'
 
 const share = (n, total) => (total ? Math.round((n / total) * 100) : 0)
 const districtOf = (school) => school.district ?? school.zone ?? '—'
+
+const AGE_BANDS = [
+  { label: '15 ans et +', min: 15, max: Infinity },
+  { label: '14 ans', min: 14, max: 14 },
+  { label: '13 ans', min: 13, max: 13 },
+  { label: '12 ans', min: 12, max: 12 },
+  { label: '11 ans', min: 11, max: 11 },
+  { label: '10 ans', min: 10, max: 10 },
+  { label: '9 ans et −', min: -Infinity, max: 9 },
+]
+
+function parseBirthDate(value) {
+  const text = String(value || '').trim()
+  if (!text) return null
+  const m = text.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$/)
+  if (m) {
+    let year = Number(m[3])
+    if (year < 100) year += year > 30 ? 1900 : 2000
+    const d = new Date(year, Number(m[2]) - 1, Number(m[1]))
+    return Number.isNaN(d.getTime()) ? null : d
+  }
+  const d = new Date(text)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+function ageAt(value, ref) {
+  const d = parseBirthDate(value)
+  if (!d) return null
+  let age = ref.getFullYear() - d.getFullYear()
+  const dm = ref.getMonth() - d.getMonth()
+  if (dm < 0 || (dm === 0 && ref.getDate() < d.getDate())) age -= 1
+  return age >= 0 && age <= 110 ? age : null
+}
+
+function ChartEmpty({ icon = 'bx-bar-chart-alt-2', text = 'Aucune donnée pour ces filtres.' }) {
+  return (
+    <div className="chart-empty">
+      <i className={`bx ${icon}`} aria-hidden="true" />
+      <span>{text}</span>
+    </div>
+  )
+}
 
 function GenderBar({ F, M, other, total }) {
   return (
@@ -71,6 +114,39 @@ export default function DashboardView() {
     })
     .filter((d) => d.schools > 0)
 
+  const genreSegments = [
+    { key: 'F', label: 'Filles', value: totals.F, color: GENRE_COLORS.F },
+    { key: 'M', label: 'Garçons', value: totals.M, color: GENRE_COLORS.M },
+    { key: 'other', label: 'Non renseigné', value: totals.other, color: GENRE_COLORS.other },
+  ]
+
+  const districtBars = districtRows
+    .slice()
+    .sort((a, b) => b.total - a.total)
+    .map((d) => ({ ...d, label: d.name }))
+
+  const topSchools = sortedRows.filter((r) => r.total > 0).slice(0, 8)
+  const topSchoolsMax = Math.max(1, ...topSchools.map((s) => s.total))
+
+  const refDate = new Date()
+  const pyramidRows = AGE_BANDS.map((b) => ({ label: b.label, F: 0, M: 0 }))
+  let ageUnknown = 0
+  rows.forEach((r) => {
+    studentsOf(db, r.id).forEach((st) => {
+      const age = ageAt(st.naissance, refDate)
+      if (age === null) { ageUnknown += 1; return }
+      const band = AGE_BANDS.find((b) => age >= b.min && age <= b.max)
+      if (!band) return
+      const line = pyramidRows.find((p) => p.label === band.label)
+      const gender = String(st.genre || '').toUpperCase()
+      if (gender === 'F') line.F += 1
+      else if (gender === 'M') line.M += 1
+    })
+  })
+
+  const parity = totals.M ? (totals.F / totals.M).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'
+  const refLabel = refDate.toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
+
   const exportSchools = () => {
     const data = [
       ['École', 'District', 'Filles', 'Garçons', 'Non renseigné', 'Total', '% Filles'],
@@ -94,18 +170,21 @@ export default function DashboardView() {
   return (
     <>
       <h1>Tableau de bord des candidats</h1>
-      <p className="sub">Effectifs de toutes les écoles, répartition par genre et nombre de candidats par district.</p>
+      <p className="sub">Effectifs de toutes les écoles, répartition par genre, par district et par âge.</p>
 
-      <div className="grid-4" style={{ marginBottom: 16 }}>
-        <Kpi label="Candidats inscrits" value={totals.total} hint={`${rows.length} école${rows.length > 1 ? 's' : ''} · ${districtRows.length} district${districtRows.length > 1 ? 's' : ''}`} />
-        <Kpi label="Filles" value={totals.F} hint={`${share(totals.F, totals.total)} % de l’effectif`} />
-        <Kpi label="Garçons" value={totals.M} hint={`${share(totals.M, totals.total)} % de l’effectif`} />
-        <Kpi label="Non renseigné" value={totals.other} hint={totals.other ? 'Genre à compléter' : 'Aucune donnée manquante'} />
+      <div className="dash-kpis">
+        <Kpi icon="bx-group" label="Candidats inscrits" value={fmt(totals.total)} hint={`${rows.length} école${rows.length > 1 ? 's' : ''} · ${districtRows.length} district${districtRows.length > 1 ? 's' : ''}`} />
+        <Kpi icon="bx-female" label="Filles" value={fmt(totals.F)} hint={`${share(totals.F, totals.total)} % de l’effectif`} />
+        <Kpi icon="bx-male" label="Garçons" value={fmt(totals.M)} hint={`${share(totals.M, totals.total)} % de l’effectif`} />
+        <Kpi icon="bx-user-circle" label="Non renseigné" value={fmt(totals.other)} hint={totals.other ? 'Genre à compléter' : 'Aucune donnée manquante'} />
+        <Kpi icon="bx-buildings" label="Écoles" value={fmt(rows.length)} hint="Établissements affichés" />
+        <Kpi icon="bx-map-alt" label="Districts" value={fmt(districtRows.length)} hint="Zones couvertes" />
       </div>
 
       <Card
         title="Filtres"
-        actions={<button className="btn" onClick={reset}>↺ Réinitialiser</button>}
+        icon="bx-slider-alt"
+        actions={<button className="btn" onClick={reset}><i className="bx bx-reset" aria-hidden="true" /> Réinitialiser</button>}
       >
         <div className="grid-4 form-row">
           <label className="field">
@@ -134,24 +213,53 @@ export default function DashboardView() {
         </div>
       </Card>
 
-      <Card title="Répartition globale par genre" actions={<GenderLegend />}>
-        <div className="gender-total">
-          <div className="gender-total-bar">
-            <i className="g-f" style={{ width: `${share(totals.F, totals.total)}%` }} />
-            <i className="g-m" style={{ width: `${share(totals.M, totals.total)}%` }} />
-            <i className="g-o" style={{ width: `${share(totals.other, totals.total)}%` }} />
+      <div className="dash-charts">
+        <Card title="Répartition par genre" icon="bx-pie-chart-alt-2">
+          <div className="donut-layout">
+            <DonutChart segments={genreSegments} total={totals.total} centerLabel="candidats" />
+            <ul className="chart-legend">
+              {genreSegments.map((s) => (
+                <li key={s.key}>
+                  <i style={{ background: s.color }} />
+                  <span>{s.label}</span>
+                  <b>{fmt(s.value)}</b>
+                  <em>{share(s.value, totals.total)} %</em>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="gender-total-legend">
-            <span><b>{totals.F}</b> filles · {share(totals.F, totals.total)} %</span>
-            <span><b>{totals.M}</b> garçons · {share(totals.M, totals.total)} %</span>
-            <span><b>{totals.other}</b> non renseigné · {share(totals.other, totals.total)} %</span>
+          <div className="parity-line">
+            <span><i className="bx bx-analyse" aria-hidden="true" /> Indice de parité filles / garçons</span>
+            <b>{parity}</b>
           </div>
-        </div>
-      </Card>
+        </Card>
+
+        <Card title="Effectifs par district" icon="bx-bar-chart-alt-2" actions={<GenderLegend />}>
+          {districtBars.length
+            ? <BarChart items={districtBars} series={[{ key: 'F', label: 'Filles', color: GENRE_COLORS.F }, { key: 'M', label: 'Garçons', color: GENRE_COLORS.M }]} />
+            : <ChartEmpty />}
+          <p className="mini chart-note">Histogramme des effectifs par district. Survolez une barre pour le détail.</p>
+        </Card>
+      </div>
+
+      <div className="dash-charts">
+        <Card title="Pyramide des âges" icon="bx-pyramid" actions={<span className="mini">au {refLabel}</span>}>
+          <Pyramid rows={pyramidRows} unknown={ageUnknown} />
+          <p className="mini chart-note">Filles à gauche, garçons à droite — âge calculé à partir de la date de naissance.</p>
+        </Card>
+
+        <Card title="Écoles les plus peuplées" icon="bx-buildings">
+          {topSchools.length
+            ? <RankedBars items={topSchools} max={topSchoolsMax} />
+            : <ChartEmpty icon="bx-buildings" text="Aucun candidat enregistré." />}
+          <p className="mini chart-note">8 premières écoles sur {sortedRows.length}, selon l’effectif total.</p>
+        </Card>
+      </div>
 
       <Card
         title="Candidats par district selon le genre"
-        actions={<button className="btn" onClick={exportDistricts}>⬇ Export CSV</button>}
+        icon="bx-map-alt"
+        actions={<button className="btn" onClick={exportDistricts}><i className="bx bx-download" aria-hidden="true" /> Export CSV</button>}
       >
         {districtRows.length ? (
           <div className="table-wrap">
@@ -194,12 +302,13 @@ export default function DashboardView() {
               </tbody>
             </table>
           </div>
-        ) : <div className="empty"><div className="empty-icon">📊</div>Aucun candidat pour ces filtres.</div>}
+        ) : <div className="empty"><i className="bx bx-bar-chart-alt-2 empty-icon" aria-hidden="true" />Aucun candidat pour ces filtres.</div>}
       </Card>
 
       <Card
         title={`Candidats de toutes les écoles (${sortedRows.length})`}
-        actions={<button className="btn" onClick={exportSchools}>⬇ Export CSV</button>}
+        icon="bx-table"
+        actions={<button className="btn" onClick={exportSchools}><i className="bx bx-download" aria-hidden="true" /> Export CSV</button>}
       >
         {sortedRows.length ? (
           <div className="table-wrap">
@@ -234,7 +343,7 @@ export default function DashboardView() {
               </tbody>
             </table>
           </div>
-        ) : <div className="empty"><div className="empty-icon">🧾</div>Aucun candidat enregistré pour ces filtres.</div>}
+        ) : <div className="empty"><i className="bx bx-table empty-icon" aria-hidden="true" />Aucun candidat enregistré pour ces filtres.</div>}
         <p className="mini" style={{ marginTop: 10 }}>
           Les effectifs proviennent des listes d’élèves saisies par les opérateurs de chaque école.
         </p>
