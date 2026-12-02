@@ -57,6 +57,8 @@ VITE_SUPABASE_ANON_KEY=votre-cle-anon
 
 Puis relancer `npm run dev`.
 
+> Le projet IGDKR embarque aussi l’URL et la clé publique de son instance Supabase comme **solution de repli** (`src/lib/supabase.js`). Si la variable d’environnement d’hébergement est absente ou mal saisie, l’application vérifie la clé au démarrage et bascule automatiquement sur la clé intégrée : le déploiement reste fonctionnel même en cas de faute de frappe dans Vercel. Corriger la variable d’environnement reste la méthode recommandée.
+
 ### 4. Comportement de synchronisation
 
 - **Premier démarrage** : si Supabase est vide, les données locales sont automatiquement migrées vers Supabase (mots de passe hachés SHA-256). Si Supabase contient déjà des données, elles sont chargées et fusionnées sans écraser les données existantes.

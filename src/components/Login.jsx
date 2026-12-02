@@ -39,7 +39,7 @@ const IconArrow = () => (
 )
 
 export default function Login() {
-  const { db, login, sync } = useApp()
+  const { db, login, sync, syncNow } = useApp()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -132,9 +132,18 @@ export default function Login() {
               </div>
             )}
             {sync?.enabled && sync.status === 'error' && (
-              <div className="note danger login-note">
-                Base distante momentanément indisponible. Réessayez dans un instant.
-              </div>
+              <>
+                <div className="note danger login-note">
+                  Base distante momentanément indisponible. Réessayez dans un instant.
+                </div>
+                <button
+                  type="button"
+                  className="login-retry"
+                  onClick={() => { setError(''); syncNow() }}
+                >
+                  Réessayer maintenant
+                </button>
+              </>
             )}
             {error && <div className="note danger login-note">{error}</div>}
 

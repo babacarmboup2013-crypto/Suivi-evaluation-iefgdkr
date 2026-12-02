@@ -1,12 +1,13 @@
 import { deepClone, isObj, mergeInto } from './utils'
 import { hashDBPasswords } from './crypto'
-import { isRemoteEnabled, supabase } from './supabase'
+import { getSupabase, isRemoteEnabled } from './supabase'
 
 const TABLE = 'app_state'
 const ROW_ID = 'main'
 
 export async function fetchRemoteState() {
   if (!isRemoteEnabled) return null
+  const supabase = await getSupabase()
   const { data, error } = await supabase.from(TABLE).select('data').eq('id', ROW_ID).maybeSingle()
   if (error) throw error
   return data?.data ?? null
@@ -14,6 +15,7 @@ export async function fetchRemoteState() {
 
 export async function pushRemoteState(db) {
   if (!isRemoteEnabled) return
+  const supabase = await getSupabase()
   const safe = await hashDBPasswords(db)
   const payload = { id: ROW_ID, data: safe }
   const { error } = await supabase.from(TABLE).upsert(payload, { onConflict: 'id' })
@@ -23,6 +25,7 @@ export async function pushRemoteState(db) {
 
 export async function deleteRemoteState() {
   if (!isRemoteEnabled) return
+  const supabase = await getSupabase()
   const { error } = await supabase.from(TABLE).delete().eq('id', ROW_ID)
   if (error) throw error
 }
