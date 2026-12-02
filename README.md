@@ -84,3 +84,4 @@ Puis relancer `npm run dev`.
 
 - **Avec Supabase** : les données sont partagées entre tous les appareils et conservées si le navigateur est vidé.
 - **Sans Supabase** : le `localStorage` est local à chaque navigateur/ordinateur ; exportez régulièrement une sauvegarde complète (Paramètres) ou fusionnez les fichiers d’écoles via **Supervision / Exports**.
+- 
