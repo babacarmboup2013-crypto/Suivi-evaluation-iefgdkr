@@ -59,6 +59,12 @@ export const SCHOOLS_40 = [
 
 export const schoolSeedId = (index) => `sch${String(index + 1).padStart(2, '0')}`
 
+export const CELLS_22 = Array.from({ length: 22 }, (_, i) => {
+  const district = DISTRICTS[i % DISTRICTS.length]
+  return [`Cellule d'animation pédagogique ${String(i + 1).padStart(2, '0')}`, district]
+})
+export const cellSeedId = (index) => `cell${String(index + 1).padStart(2, '0')}`
+
 export const TESTS = [
   { k: 'S1', label: 'S1', desc: 'Hebdo 1' },
   { k: 'S2', label: 'S2', desc: 'Hebdo 2' },
@@ -94,6 +100,12 @@ export const STATUS_LABEL = {
   absent: 'Absent',
 }
 
+export const PV_STATUS = {
+  draft: { label: 'Brouillon', cls: 'warn' },
+  submitted: { label: 'Soumis', cls: 'info' },
+  validated: { label: 'Validé', cls: 'ok' },
+}
+
 export const NAV = {
   super: [
     ['dashboard', '🧭', 'Tableau de bord'],
@@ -101,6 +113,7 @@ export const NAV = {
     ['schools', '🏫', 'Écoles'],
     ['supervision', '✅', 'Supervision des saisies'],
     ['synthesis', '🏫', 'Synthèse par école'],
+    ['cells', '📋', 'Cellules CAP'],
     ['users', '👥', 'Utilisateurs'],
     ['exports', '⇄', 'Exports & fusion'],
     ['factures', '📄', 'Fiches PDF'],
@@ -112,6 +125,7 @@ export const NAV = {
     ['schools', '🏫', 'Écoles'],
     ['supervision', '✅', 'Supervision des saisies'],
     ['synthesis', '🏫', 'Synthèse par école'],
+    ['cells', '📋', 'Cellules CAP'],
     ['users', '👥', 'Utilisateurs'],
     ['exports', '⇄', 'Exports & fusion'],
     ['factures', '📄', 'Fiches PDF'],
@@ -122,6 +136,7 @@ export const NAV = {
     ['schools', '🏫', 'Écoles'],
     ['supervision', '✅', 'Supervision des saisies'],
     ['synthesis', '🏫', 'Synthèse par école'],
+    ['cells', '📋', 'Cellules CAP'],
     ['exports', '⇄', 'Exports & fusion'],
     ['factures', '📄', 'Fiches PDF'],
   ],
@@ -139,6 +154,9 @@ export const NAV = {
     ['mysynthesis', '📈', 'Ma synthèse'],
     ['factures', '📄', 'Fiche de résultats'],
   ],
+  cell: [
+    ['mypv', '📋', 'Mes PV de séance'],
+  ],
 }
 
 export const ROLE_LABEL = {
@@ -147,4 +165,5 @@ export const ROLE_LABEL = {
   admin: 'Administrateur',
   director: 'Directeur d’école',
   operator: 'Opérateur de saisie',
+  cell: 'Responsable de cellule CAP',
 }

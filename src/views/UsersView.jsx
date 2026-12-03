@@ -6,16 +6,17 @@ import { downloadFile, toCSV, uid } from '../lib/utils'
 import { hashPassword } from '../lib/crypto'
 import { schoolById } from '../lib/compute'
 import {
-  ROLE_OPTIONS, canManageUsers, creatableRoles, isPhone, normalizeUser, parseDistricts,
-  parseRole, userDistricts,
+  ROLE_OPTIONS, canManageUsers, creatableRoles, isCellRole, isPhone, normalizeUser, parseDistricts,
+  parseRole, userCellId, userDistricts,
 } from '../lib/access'
 
-const blank = { name: '', email: '', phone: '', genre: 'M', password: '', role: 'operator', schoolId: '', districts: [] }
+const blank = { name: '', email: '', phone: '', genre: 'M', password: '', role: 'operator', schoolId: '', cellId: '', districts: [] }
 
 const roleTone = (role) => {
   if (role === 'principal') return 'ok'
   if (role === 'admin') return 'info'
   if (role === 'director') return 'warn'
+  if (role === 'cell') return 'info'
   return ''
 }
 
@@ -66,12 +67,15 @@ export default function UsersView() {
   }
 
   const wantsSchool = form.role === 'director' || form.role === 'operator'
+  const wantsCell = form.role === 'cell'
 
   const payloadFor = (f) => {
     const schoolId = (f.role === 'director' || f.role === 'operator') ? f.schoolId : null
+    const cellId = f.role === 'cell' ? f.cellId : null
     const districts = f.role === 'admin' ? DISTRICTS.filter((d) => f.districts.includes(d)) : []
     const scope = f.role === 'admin'
       ? (districts.length === DISTRICTS.length ? 'all' : districts.map((d) => `district:${d}`).join('|'))
+      : f.role === 'cell' ? (cellId ? `cell:${cellId}` : '')
       : (schoolId || 'all')
     return {
       name: f.name.trim() || f.email.trim().toLowerCase(),
@@ -80,6 +84,7 @@ export default function UsersView() {
       genre: f.genre === 'F' ? 'F' : 'M',
       role: f.role,
       schoolId,
+      cellId,
       districts,
       scope,
     }
@@ -100,6 +105,9 @@ export default function UsersView() {
     const school = f.role === 'director' || f.role === 'operator'
     if (school && !db.schools.some((s) => s.id === f.schoolId)) {
       toast('Sélectionnez l’école rattachée', 'err'); return false
+    }
+    if (f.role === 'cell' && !db.cells?.some((c) => c.id === f.cellId)) {
+      toast('Sélectionnez la cellule CAP rattachée', 'err'); return false
     }
     if (f.role === 'admin' && !f.districts.length) {
       toast('Sélectionnez au moins un district', 'err'); return false
@@ -125,6 +133,7 @@ export default function UsersView() {
       password: '',
       role: u.role,
       schoolId: u.schoolId || '',
+      cellId: u.cellId || userCellId(u) || '',
       districts: u.districts || [],
     })
     setModal({ kind: 'edit', id: user.id })
@@ -166,6 +175,10 @@ export default function UsersView() {
     if (u.role === 'director' || u.role === 'operator') {
       return schoolById(db, u.schoolId)?.name || 'École non définie'
     }
+    if (u.role === 'cell') {
+      const cell = (db.cells || []).find((c) => c.id === (u.cellId || userCellId(u)))
+      return cell ? cell.name : 'Cellule non définie'
+    }
     return '—'
   }
 
@@ -186,9 +199,10 @@ export default function UsersView() {
       ['Nom', 'Email', 'Telephone', 'Genre', 'Role', 'Ecole', 'Districts', 'Identifiant'],
       ...db.users.map((user) => {
         const u = normalizeUser(user)
+        const cell = u.cellId ? (db.cells || []).find((c) => c.id === u.cellId) : null
         return [
           u.name || '', u.email || '', u.phone || '', u.genre === 'F' ? 'F' : 'M', ROLE_LABEL[u.role] || u.role,
-          u.schoolId ? schoolById(db, u.schoolId)?.name || '' : '',
+          u.schoolId ? schoolById(db, u.schoolId)?.name || '' : (cell ? cell.name : ''),
           userDistricts(u).join('|'), u.id,
         ]
       }),
@@ -325,13 +339,20 @@ export default function UsersView() {
           <label className="field"><span>Mot de passe</span><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Mot de passe initial" /></label>
           <label className="field">
             <span>Rôle</span>
-            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, schoolId: '', districts: [] })}>
+            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, schoolId: '', cellId: '', districts: [] })}>
               {allowed.map((role) => <option key={role} value={role}>{ROLE_OPTIONS[role]}</option>)}
             </select>
           </label>
           {wantsSchool ? (
             <label className="field"><span>École rattachée</span>
               <SchoolSelect schools={db.schools} value={form.schoolId} onChange={(v) => setForm({ ...form, schoolId: v })} />
+            </label>
+          ) : wantsCell ? (
+            <label className="field"><span>Cellule CAP rattachée</span>
+              <select value={form.cellId} onChange={(e) => setForm({ ...form, cellId: e.target.value })}>
+                <option value="">— Choisir une cellule —</option>
+                {(db.cells || []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.district ? ` — ${c.district}` : ''}</option>)}
+              </select>
             </label>
           ) : (
             <div className="field" style={{ gridColumn: 'span 2' }}>
@@ -408,13 +429,20 @@ export default function UsersView() {
           </div>
           <label className="field"><span>Mot de passe (laisser vide pour conserver)</span><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Inchangé si vide" /></label>
           <label className="field"><span>Rôle</span>
-            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, schoolId: '', districts: [] })}>
+            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, schoolId: '', cellId: '', districts: [] })}>
               {editRoles.map((role) => <option key={role} value={role}>{ROLE_OPTIONS[role]}</option>)}
             </select>
           </label>
           {wantsSchool ? (
             <label className="field"><span>École rattachée</span>
               <SchoolSelect schools={db.schools} value={form.schoolId} onChange={(v) => setForm({ ...form, schoolId: v })} />
+            </label>
+          ) : wantsCell ? (
+            <label className="field"><span>Cellule CAP rattachée</span>
+              <select value={form.cellId} onChange={(e) => setForm({ ...form, cellId: e.target.value })}>
+                <option value="">— Choisir une cellule —</option>
+                {(db.cells || []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.district ? ` — ${c.district}` : ''}</option>)}
+              </select>
             </label>
           ) : (
             <div className="field">

@@ -15,6 +15,7 @@ import FacturesView from '../views/FacturesView'
 import StudentsView from '../views/StudentsView'
 import GradesView from '../views/GradesView'
 import ExportsView from '../views/ExportsView'
+import CellsView from '../views/CellsView'
 
 const VIEWS = {
   dashboard: DashboardView,
@@ -29,6 +30,8 @@ const VIEWS = {
   students: StudentsView,
   grades: GradesView,
   exports: ExportsView,
+  cells: CellsView,
+  mypv: CellsView,
 }
 
 // Icônes Boxicons — même bibliothèque que l'interface du SIRH
@@ -45,6 +48,8 @@ const ICONS = {
   mysynthesis: 'bx-line-chart',
   students: 'bx-id-card',
   grades: 'bx-edit-alt',
+  cells: 'bx-chalkboard',
+  mypv: 'bx-file-blank',
 }
 
 export default function Shell() {

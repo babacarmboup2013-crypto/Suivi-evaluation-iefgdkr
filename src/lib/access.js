@@ -6,18 +6,21 @@ export const ROLE_OPTIONS = {
   admin: 'Administrateur',
   director: 'Directeur d’école',
   operator: 'Opérateur de saisie',
+  cell: 'Responsable de cellule CAP',
 }
 
 export const SCHOOL_ROLES = ['director', 'operator']
 export const GLOBAL_ROLES = ['super', 'principal', 'admin']
+export const CELL_ROLES = ['cell']
 
 export const isSchoolRole = (role) => SCHOOL_ROLES.includes(role)
 export const isGlobalRole = (role) => GLOBAL_ROLES.includes(role)
+export const isCellRole = (role) => CELL_ROLES.includes(role)
 
 // Rôles qu'un gestionnaire de comptes peut attribuer.
 export function creatableRoles(role) {
-  if (role === 'super') return ['principal', 'admin', 'director', 'operator']
-  if (role === 'principal') return ['admin', 'director', 'operator']
+  if (role === 'super') return ['principal', 'admin', 'director', 'operator', 'cell']
+  if (role === 'principal') return ['admin', 'director', 'operator', 'cell']
   return []
 }
 
@@ -43,17 +46,27 @@ export function userSchoolId(user) {
   return null
 }
 
+export function userCellId(user) {
+  if (!user) return null
+  if (user.cellId) return user.cellId
+  const scope = String(user.scope || '')
+  if (scope.startsWith('cell:')) return scope.slice(5) || null
+  return null
+}
+
 // Normalise un compte ancien (scope unique) vers le modèle multi-districts.
 export function normalizeUser(user) {
   if (!user) return user
   const role = user.role === 'super' ? 'principal' : user.role
   const scoped = SCHOOL_ROLES.includes(role)
+  const isCell = role === 'cell'
   return {
     ...user,
     role,
     phone: user.phone || '',
     genre: user.genre === 'F' ? 'F' : 'M',
     schoolId: scoped ? userSchoolId(user) : null,
+    cellId: isCell ? userCellId(user) : null,
     districts: role === 'admin' || role === 'principal' ? userDistricts(user) : [],
   }
 }
@@ -68,6 +81,7 @@ export function sessionFromUser(user) {
     phone: u.phone || '',
     genre: u.genre === 'F' ? 'F' : 'M',
     schoolId: u.schoolId || null,
+    cellId: u.cellId || null,
     districts: u.districts || [],
     scope: u.scope || 'all',
   }
@@ -103,6 +117,13 @@ const ROLE_ALIASES = {
   'agent de saisie': 'operator',
   saisie: 'operator',
   operator: 'operator',
+  'responsable de cellule': 'cell',
+  'responsable cellule': 'cell',
+  'responsable de cellule cap': 'cell',
+  'responsable cellule cap': 'cell',
+  'cellule cap': 'cell',
+  'cellule d animation pedagogique': 'cell',
+  cell: 'cell',
 }
 
 export function parseRole(value) {

@@ -1,11 +1,11 @@
-import { DB_KEY, RUBRICS, SCHOOLS_40, SESSION_KEY, schoolSeedId } from './constants'
+import { CELLS_22, DB_KEY, RUBRICS, SCHOOLS_40, SESSION_KEY, cellSeedId, schoolSeedId } from './constants'
 import { normalizeUser, sessionFromUser } from './access'
 
 export function defaultDB() {
   const thresholds = {}
   RUBRICS.forEach((r) => { thresholds[r.k] = r.max / 2 })
   return {
-    version: 3,
+    version: 4,
     super: { email: 'cniefgranddakar@education.sn', password: 'admin2026' },
     thresholds,
     totalThreshold: 140,
@@ -13,10 +13,14 @@ export function defaultDB() {
     schools: SCHOOLS_40.map(([name, district], i) => ({
       id: schoolSeedId(i), name, district, director: '',
     })),
+    cells: CELLS_22.map(([name, district], i) => ({
+      id: cellSeedId(i), name, district, responsable: '',
+    })),
     users: [],
     students: {},
     grades: {},
     locks: {},
+    cellPVs: {},
     meta: { created: new Date().toISOString() },
   }
 }
@@ -45,6 +49,7 @@ export function loadDB() {
     const schools = seeded
       ? (saved.schools && saved.schools.length ? saved.schools : fresh.schools)
       : mergeSeedSchools(saved, fresh.schools)
+    const cells = (saved.cells && saved.cells.length) ? saved.cells : fresh.cells
     return {
       ...fresh,
       ...saved,
@@ -58,10 +63,12 @@ export function loadDB() {
       students: saved.students || {},
       grades: saved.grades || {},
       locks: saved.locks || {},
+      cellPVs: saved.cellPVs || {},
       schools,
+      cells,
       users: (saved.users || []).map((u) => normalizeUser({ ...u, email: u.email || u.username || '' })),
       meta: { ...meta, schoolsSeeded40: true },
-      version: Math.max(Number(saved.version || 0), 3),
+      version: Math.max(Number(saved.version || 0), 4),
     }
   } catch {
     return defaultDB()

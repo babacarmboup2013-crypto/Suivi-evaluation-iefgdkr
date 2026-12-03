@@ -264,7 +264,7 @@ export default function FacturesView() {
 
       <div className="row no-print" style={{ marginTop: 14 }}>
         <button className="btn" onClick={exportFicheCSV}>⬇ Export CSV</button>
-        <button className="btn primary" onClick={() => window.print()}>🖨 Imprimer / PDF</button>
+        <button className="btn primary" onClick={() => { const s=document.createElement('style'); s.id='print-landscape'; s.textContent='@page{size:landscape;margin:12mm}'; document.head.appendChild(s); window.addEventListener('afterprint',()=>s.remove(),{once:true}); window.print(); }}>🖨 Imprimer / PDF</button>
       </div>
     </>
   )

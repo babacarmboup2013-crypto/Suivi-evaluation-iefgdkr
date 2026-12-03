@@ -1191,7 +1191,7 @@ tbody tr:hover { background: var(--soft); }
 
 /* ======================= Impression ======================= */
 @media print {
-  @page { size: landscape; margin: 12mm; }
+  @page { size: A4 portrait; margin: 12mm; }
   body { background: #fff; font-size: 11px; }
   .sidebar, .topbar, .no-print, .tabs, .btn, #toast, .app-foot { display: none !important; }
   .content { padding: 0; max-width: none; }
@@ -1230,3 +1230,21 @@ tbody tr:hover { background: var(--soft); }
 .district-empty { padding: 18px 8px; text-align: center; border: 1px dashed #cbd5e1; border-radius: 8px; color: var(--ink-400); }
 @media (max-width: 1200px) { .district-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .district-board { grid-template-columns: 1fr; } }
+
+/* ======================= Cellules CAP / PV ======================= */
+.row-active td { background: #eef2ff !important; }
+.pv-sheet { background: #fff; }
+.pv-head { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 14px; font-size: 13px; color: var(--ink); }
+.pv-head-left { line-height: 1.5; }
+.pv-head-right { text-align: right; line-height: 1.5; }
+.pv-sep { width: 60px; height: 1px; background: #94a3b8; margin: 8px 0; }
+.pv-cell-name { font-weight: 700; margin-top: 8px; color: var(--navy); }
+.pv-title { text-align: center; font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; margin: 8px 0 16px; color: var(--navy); }
+.pv-sheet textarea { width: 100%; resize: vertical; }
+.pv-sheet .field { margin-bottom: 10px; }
+@media print {
+  .cells-page .card:first-of-type { display: none !important; }
+  .cells-page .no-print { display: none !important; }
+  .pv-sheet input, .pv-sheet textarea, .pv-sheet select { border: none !important; background: transparent !important; padding-left: 0; padding-right: 0; box-shadow: none !important; }
+  .pv-sheet .field > span { font-weight: 700; color: #111827; }
+}
