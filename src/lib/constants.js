@@ -103,6 +103,7 @@ export const NAV = {
     ['synthesis', '🏫', 'Synthèse par école'],
     ['users', '👥', 'Utilisateurs'],
     ['exports', '⇄', 'Exports & fusion'],
+    ['factures', '📄', 'Fiches PDF'],
     ['settings', '⚙️', 'Paramètres'],
   ],
   principal: [
@@ -113,6 +114,7 @@ export const NAV = {
     ['synthesis', '🏫', 'Synthèse par école'],
     ['users', '👥', 'Utilisateurs'],
     ['exports', '⇄', 'Exports & fusion'],
+    ['factures', '📄', 'Fiches PDF'],
   ],
   admin: [
     ['dashboard', '🧭', 'Tableau de bord'],
@@ -121,6 +123,7 @@ export const NAV = {
     ['supervision', '✅', 'Supervision des saisies'],
     ['synthesis', '🏫', 'Synthèse par école'],
     ['exports', '⇄', 'Exports & fusion'],
+    ['factures', '📄', 'Fiches PDF'],
   ],
   director: [
     ['dashboard', '🧭', 'Tableau de bord'],
@@ -128,11 +131,13 @@ export const NAV = {
     ['grades', '✍️', 'Saisie des notes'],
     ['mysynthesis', '📈', 'Ma synthèse'],
     ['supervision', '✅', 'Suivi de mon école'],
+    ['factures', '📄', 'Fiche de résultats'],
   ],
   operator: [
     ['students', '🧾', 'Mes élèves'],
     ['grades', '✍️', 'Saisie des notes'],
     ['mysynthesis', '📈', 'Ma synthèse'],
+    ['factures', '📄', 'Fiche de résultats'],
   ],
 }
 

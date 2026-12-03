@@ -11,6 +11,7 @@ import SettingsView from '../views/SettingsView'
 import GlobalView from '../views/GlobalView'
 import SupervisionView from '../views/SupervisionView'
 import SynthesisView from '../views/SynthesisView'
+import FacturesView from '../views/FacturesView'
 import StudentsView from '../views/StudentsView'
 import GradesView from '../views/GradesView'
 import ExportsView from '../views/ExportsView'
@@ -23,6 +24,7 @@ const VIEWS = {
   global: GlobalView,
   supervision: SupervisionView,
   synthesis: SynthesisView,
+  factures: FacturesView,
   mysynthesis: SynthesisView,
   students: StudentsView,
   grades: GradesView,
@@ -39,6 +41,7 @@ const ICONS = {
   settings: 'bx-cog',
   supervision: 'bx-check-shield',
   synthesis: 'bx-school',
+  factures: 'bx-file-text',
   mysynthesis: 'bx-line-chart',
   students: 'bx-id-card',
   grades: 'bx-edit-alt',
