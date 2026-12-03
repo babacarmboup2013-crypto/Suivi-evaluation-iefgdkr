@@ -87,16 +87,16 @@ export default function Shell() {
 
         <div className="nav-label">Espace de travail</div>
         {links.map(([id, icon, label]) => (
-          <button key={id} className={`nav-btn ${view === id ? 'active' : ''}`} onClick={() => setView(id)}>
+          <button key={id} title={label} className={`nav-btn ${view === id ? 'active' : ''}`} onClick={() => setView(id)}>
             <span className="nav-icon"><i className={`bx ${ICONS[id] || 'bx-circle'}`} /></span>{label}
           </button>
         ))}
 
         <div className="nav-label">Compte</div>
-        <button className="nav-btn" onClick={() => setPwOpen(true)}>
+        <button className="nav-btn" title="Mot de passe" onClick={() => setPwOpen(true)}>
           <span className="nav-icon"><i className="bx bx-lock-alt" /></span>Mot de passe
         </button>
-        <button className="nav-btn" onClick={logout}>
+        <button className="nav-btn" title="Déconnexion" onClick={logout}>
           <span className="nav-icon"><i className="bx bx-log-out" /></span>Déconnexion
         </button>
 
