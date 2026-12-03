@@ -173,7 +173,7 @@ export default function Login() {
             </p>
           </div>
 
-          <div className="login-foot">Copyright@2026-Suivievaluation-built by CNIEF</div>
+          <div className="login-foot">Copyright@2026-Suivievaluation-built by BMCNIEF</div>
         </div>
 
         <p className="login-legal">République du Sénégal · Ministère de l'Éducation nationale</p>
