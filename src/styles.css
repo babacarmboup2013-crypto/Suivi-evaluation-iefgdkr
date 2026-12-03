@@ -1198,3 +1198,33 @@ tbody tr:hover { background: var(--soft); }
   .table-wrap { max-height: none; overflow: visible; }
   h1 { font-size: 18px; }
 }
+
+/* ======================= Répartition écoles par district (drag & drop) ======================= */
+.district-board {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px; align-items: stretch;
+}
+.district-col {
+  background: #f8fafc; border: 1px solid var(--line); border-radius: 10px;
+  min-height: 180px; display: flex; flex-direction: column; transition: border-color .15s, background .15s;
+}
+.district-col.drag-over { border-color: var(--primary); background: #eff6ff; box-shadow: inset 0 0 0 1px var(--primary); }
+.district-col-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--ink);
+}
+.district-col-head b { font-size: 11.5px; line-height: 1.3; }
+.district-col-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.school-chip {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  background: #fff; border: 1px solid var(--line); border-radius: 8px;
+  font-size: 12px; color: var(--ink-700); box-shadow: 0 1px 1px rgba(15,23,42,.03);
+}
+.school-chip i { color: var(--primary-600); font-size: 14px; flex: none; }
+.school-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.school-chip.draggable { cursor: grab; }
+.school-chip.draggable:active { cursor: grabbing; }
+.school-chip[draggable="true"]:hover { border-color: #bfd0ff; background: #fbfdff; }
+.district-empty { padding: 18px 8px; text-align: center; border: 1px dashed #cbd5e1; border-radius: 8px; color: var(--ink-400); }
+@media (max-width: 1200px) { .district-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .district-board { grid-template-columns: 1fr; } }

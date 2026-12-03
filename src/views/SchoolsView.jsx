@@ -92,6 +92,7 @@ export default function SchoolsView() {
   const [peek, setPeek] = useState(null)
   const [q, setQ] = useState('')
   const [district, setDistrict] = useState('')
+  const [dragOver, setDragOver] = useState(null)
 
   if (!isGlobalRole(session.role)) {
     return <div className="card"><div className="empty">Cette section est réservée aux administrateurs.</div></div>
@@ -185,6 +186,32 @@ export default function SchoolsView() {
     setView('supervision')
   }
 
+  const moveSchoolToDistrict = (schoolId, targetDistrict) => {
+    if (!canManage) return
+    const school = db.schools.find((s) => s.id === schoolId)
+    if (!school) return
+    const current = school.district ?? school.zone ?? ''
+    if (current === targetDistrict) return
+    updateDB((d) => {
+      const s = d.schools.find((x) => x.id === schoolId)
+      if (s) { s.district = targetDistrict; delete s.zone }
+    })
+    toast(`${school.name} → ${targetDistrict || 'Non affecté'}`, 'ok')
+  }
+
+  const onDragStartSchool = (e, schoolId) => {
+    if (!canManage) return
+    e.dataTransfer.setData('text/plain', schoolId)
+    e.dataTransfer.effectAllowed = 'move'
+  }
+  const onDropDistrict = (e, targetDistrict) => {
+    e.preventDefault()
+    setDragOver(null)
+    if (!canManage) return
+    const schoolId = e.dataTransfer.getData('text/plain')
+    if (schoolId) moveSchoolToDistrict(schoolId, targetDistrict)
+  }
+
   const target = modal?.kind === 'edit' ? db.schools.find((s) => s.id === modal.id) : null
   const peeked = peek ? db.schools.find((s) => s.id === peek) : null
   const qn = q.trim().toLowerCase()
@@ -202,6 +229,50 @@ export default function SchoolsView() {
           ? 'Créez et administrez les écoles du dispositif. Vous pouvez entrer dans chaque école pour consulter sa vie pédagogique.'
           : 'Les écoles de vos districts. Ouvrez une école pour consulter ses élèves, ses notes et sa synthèse.'}
       </p>
+
+      <Card title="Répartition par district — glisser-déposer" icon="bx-move" tone="indigo">
+        <p className="mini" style={{ marginTop: 0 }}>
+          {canManage ? 'Glissez une école et déposez-la dans le district souhaité.' : 'Répartition des écoles par district.'}
+        </p>
+        <div className="district-board">
+          {[...DISTRICTS, '__none__'].map((d) => {
+            const label = d === '__none__' ? 'Non affecté' : d
+            const items = schools.filter((s) => (d === '__none__' ? !(s.district ?? s.zone) : (s.district ?? s.zone) === d))
+            if (d === '__none__' && !items.length) return null
+            const over = dragOver === d
+            return (
+              <div
+                key={d}
+                className={`district-col ${over ? 'drag-over' : ''}`}
+                onDragOver={(e) => { if (!canManage) return; e.preventDefault(); setDragOver(d) }}
+                onDragLeave={() => setDragOver(null)}
+                onDrop={(e) => onDropDistrict(e, d === '__none__' ? '' : d)}
+              >
+                <div className="district-col-head">
+                  <b>{label}</b>
+                  <span className="mini">{items.length}</span>
+                </div>
+                <div className="district-col-body">
+                  {items.map((s) => (
+                    <div
+                      key={s.id}
+                      className={`school-chip ${canManage ? 'draggable' : ''}`}
+                      draggable={canManage}
+                      onDragStart={(e) => onDragStartSchool(e, s.id)}
+                      onDragEnd={() => setDragOver(null)}
+                      title={s.name}
+                    >
+                      <i className="bx bx-buildings" aria-hidden="true" />
+                      <span>{s.name}</span>
+                    </div>
+                  ))}
+                  {!items.length && <div className="mini district-empty">Déposez une école ici</div>}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </Card>
 
       <Card title={`Liste des écoles (${filtered.length}/${schools.length})`} actions={
         <>
