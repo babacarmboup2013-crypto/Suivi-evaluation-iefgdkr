@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Card, Modal } from '../components/ui'
-import { DISTRICTS, MONTHS, PV_STATUS } from '../lib/constants'
+import { CELLS_22, DISTRICTS, MONTHS, PV_STATUS, cellSeedId } from '../lib/constants'
 import { uid } from '../lib/utils'
 import { canManageUsers, isGlobalRole } from '../lib/access'
 
@@ -66,8 +66,10 @@ export default function CellsView() {
   const [month, setMonth] = useState(MONTHS[0])
   const [selectedId, setSelectedId] = useState(isCell ? myCellId : null)
   const [editCell, setEditCell] = useState(null)
-  const [cellForm, setCellForm] = useState({ name: '', district: '', responsable: '' })
+  const [cellForm, setCellForm] = useState({ name: '', district: '', responsable: '', schoolIds: [] })
   const [q, setQ] = useState('')
+  const [dragOver, setDragOver] = useState(null)
+  const [boardDistrict, setBoardDistrict] = useState(DISTRICTS[0])
 
   const cells = useMemo(() => {
     const all = (db.cells || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr'))
@@ -132,25 +134,68 @@ export default function CellsView() {
   }
 
   const openEditCell = (cell) => {
-    setCellForm({ name: cell.name || '', district: cell.district || '', responsable: cell.responsable || '' })
+    setCellForm({ name: cell.name || '', district: cell.district || '', responsable: cell.responsable || '', schoolIds: Array.isArray(cell.schoolIds) ? cell.schoolIds : [] })
     setEditCell(cell.id)
   }
   const openNewCell = () => {
-    setCellForm({ name: '', district: '', responsable: '' })
+    setCellForm({ name: '', district: '', responsable: '', schoolIds: [] })
     setEditCell('new')
+  }
+  const init22 = () => {
+    if (!canManage) return
+    let added = 0
+    updateDB((d) => {
+      if (!d.cells) d.cells = []
+      CELLS_22.forEach(([name, district], i) => {
+        if (!d.cells.some((c) => String(c.name || '').trim().toLowerCase() === name.toLowerCase())) {
+          d.cells.push({ id: cellSeedId(i), name, district, responsable: '', schoolIds: [] })
+          added += 1
+        }
+      })
+    })
+    toast(added ? `${added} cellule(s) ajoutée(s)` : 'Les 22 cellules sont déjà présentes', added ? 'ok' : 'warn')
   }
   const saveCell = () => {
     if (!cellForm.name.trim()) { toast('Nom de la cellule obligatoire', 'err'); return false }
     updateDB((d) => {
       if (!d.cells) d.cells = []
+      const schoolIds = Array.isArray(cellForm.schoolIds) ? cellForm.schoolIds.filter((id) => (d.schools || []).some((s) => s.id === id)) : []
       if (editCell === 'new') {
-        d.cells.push({ id: uid(), name: cellForm.name.trim(), district: cellForm.district, responsable: cellForm.responsable.trim() })
+        d.cells.push({ id: uid(), name: cellForm.name.trim(), district: cellForm.district, responsable: cellForm.responsable.trim(), schoolIds })
       } else {
         const c = d.cells.find((x) => x.id === editCell)
-        if (c) { c.name = cellForm.name.trim(); c.district = cellForm.district; c.responsable = cellForm.responsable.trim() }
+        if (c) { c.name = cellForm.name.trim(); c.district = cellForm.district; c.responsable = cellForm.responsable.trim(); c.schoolIds = schoolIds }
       }
     })
     toast(editCell === 'new' ? 'Cellule créée' : 'Cellule mise à jour', 'ok')
+  }
+
+  const moveSchoolToCell = (schoolId, targetCellId) => {
+    if (!canManage) return
+    updateDB((d) => {
+      (d.cells || []).forEach((c) => {
+        c.schoolIds = Array.isArray(c.schoolIds) ? c.schoolIds.filter((id) => id !== schoolId) : []
+      })
+      if (targetCellId) {
+        const target = (d.cells || []).find((c) => c.id === targetCellId)
+        if (target) { if (!Array.isArray(target.schoolIds)) target.schoolIds = []; target.schoolIds.push(schoolId) }
+      }
+    })
+    const school = (db.schools || []).find((s) => s.id === schoolId)
+    const cell = (db.cells || []).find((c) => c.id === targetCellId)
+    toast(school ? `${school.name} → ${cell ? cell.name : 'Non affectée'}` : 'École déplacée', 'ok')
+  }
+  const onDragStartSchool = (e, schoolId) => {
+    if (!canManage) return
+    e.dataTransfer.setData('text/plain', schoolId)
+    e.dataTransfer.effectAllowed = 'move'
+  }
+  const onDropCell = (e, cellId) => {
+    e.preventDefault()
+    setDragOver(null)
+    if (!canManage) return
+    const schoolId = e.dataTransfer.getData('text/plain')
+    if (schoolId) moveSchoolToCell(schoolId, cellId)
   }
 
   const addPoint = () => setPV({ points: [...(pv?.points || []), emptyPoint()] })
@@ -172,7 +217,65 @@ export default function CellsView() {
       </p>
 
       {!isCell && (
-        <Card title={`Cellules (${cells.length})`} icon="bx-group" tone="indigo" actions={canManage ? <button className="btn primary" onClick={openNewCell}>+ Ajouter une cellule</button> : null}>
+        <Card title="Répartition des écoles par cellule — glisser-déposer" icon="bx-move" tone="teal">
+          <div className="grid-4 form-row" style={{ marginBottom: 10 }}>
+            <label className="field"><span>District</span>
+              <select value={boardDistrict} onChange={(e) => setBoardDistrict(e.target.value)}>
+                {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </label>
+            <div className="field"><span>&nbsp;</span><span className="mini">{canManage ? 'Glissez une école dans la cellule souhaitée.' : 'Répartition des écoles par cellule.'}</span></div>
+          </div>
+          {(() => {
+            const districtCells = (db.cells || []).filter((c) => c.district === boardDistrict)
+            const districtSchools = (db.schools || []).filter((s) => (s.district ?? s.zone) === boardDistrict)
+            const assigned = new Set(districtCells.flatMap((c) => Array.isArray(c.schoolIds) ? c.schoolIds : []))
+            const unassigned = districtSchools.filter((s) => !assigned.has(s.id))
+            const cols = [...districtCells, { id: '__none__', name: 'Non affectées', schoolIds: unassigned.map((s) => s.id) }]
+            return (
+              <div className="district-board">
+                {cols.map((c) => {
+                  const items = c.id === '__none__' ? unassigned : districtSchools.filter((s) => (Array.isArray(c.schoolIds) ? c.schoolIds : []).includes(s.id))
+                  const over = dragOver === c.id
+                  return (
+                    <div
+                      key={c.id}
+                      className={`district-col ${over ? 'drag-over' : ''}`}
+                      onDragOver={(e) => { if (!canManage) return; e.preventDefault(); setDragOver(c.id) }}
+                      onDragLeave={() => setDragOver(null)}
+                      onDrop={(e) => onDropCell(e, c.id === '__none__' ? '' : c.id)}
+                    >
+                      <div className="district-col-head">
+                        <b>{c.name}</b>
+                        <span className="mini">{items.length}</span>
+                      </div>
+                      <div className="district-col-body">
+                        {items.map((s) => (
+                          <div
+                            key={s.id}
+                            className={`school-chip ${canManage ? 'draggable' : ''}`}
+                            draggable={canManage}
+                            onDragStart={(e) => onDragStartSchool(e, s.id)}
+                            onDragEnd={() => setDragOver(null)}
+                            title={s.name}
+                          >
+                            <i className="bx bx-buildings" aria-hidden="true" />
+                            <span>{s.name}</span>
+                          </div>
+                        ))}
+                        {!items.length && <div className="mini district-empty">Déposez une école ici</div>}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })()}
+        </Card>
+      )}
+
+      {!isCell && (
+        <Card title={`Cellules (${cells.length})`} icon="bx-group" tone="indigo" actions={canManage ? <><button className="btn" onClick={init22}>⚡ Initialiser les 22 cellules</button><button className="btn primary" onClick={openNewCell}>+ Ajouter une cellule</button></> : null}>
           <div className="grid-4 form-row" style={{ marginBottom: 10 }}>
             <label className="field"><span>Recherche</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cellule, district, responsable..." /></label>
             <label className="field"><span>Mois du PV</span>
@@ -183,15 +286,17 @@ export default function CellsView() {
           </div>
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Cellule</th><th>District</th><th>Responsable</th><th>PV {month}</th><th /></tr></thead>
+              <thead><tr><th>Cellule</th><th>District</th><th>Écoles</th><th>Responsable</th><th>PV {month}</th><th /></tr></thead>
               <tbody>
                 {cells.map((c) => {
                   const p = getPV(db, c.id, month)
                   const st = pvStatus(p)
+                  const schoolCount = (Array.isArray(c.schoolIds) ? c.schoolIds.length : 0)
                   return (
                     <tr key={c.id} className={selected?.id === c.id ? 'row-active' : ''}>
                       <td><b>{c.name}</b></td>
                       <td>{c.district || '—'}</td>
+                      <td className="num">{schoolCount}</td>
                       <td>{c.responsable || '—'}</td>
                       <td><span className={`badge ${st.cls}`}>{st.label}</span></td>
                       <td className="nowrap">

@@ -14,7 +14,7 @@ export function defaultDB() {
       id: schoolSeedId(i), name, district, director: '',
     })),
     cells: CELLS_22.map(([name, district], i) => ({
-      id: cellSeedId(i), name, district, responsable: '',
+      id: cellSeedId(i), name, district, responsable: '', schoolIds: [],
     })),
     users: [],
     students: {},
@@ -49,7 +49,10 @@ export function loadDB() {
     const schools = seeded
       ? (saved.schools && saved.schools.length ? saved.schools : fresh.schools)
       : mergeSeedSchools(saved, fresh.schools)
-    const cells = (saved.cells && saved.cells.length) ? saved.cells : fresh.cells
+    const cells = ((saved.cells && saved.cells.length) ? saved.cells : fresh.cells).map((c) => ({
+      ...c,
+      schoolIds: Array.isArray(c.schoolIds) ? c.schoolIds.filter(Boolean) : [],
+    }))
     return {
       ...fresh,
       ...saved,
