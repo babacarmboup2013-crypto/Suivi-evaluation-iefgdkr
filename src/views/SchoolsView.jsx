@@ -22,7 +22,7 @@ function SchoolPeek({ db, school, month, onClose, onOpenSynthesis, onOpenSupervi
   const students = studentsOf(db, school.id)
   const genders = genderCounts(students)
   const monthAvg = schoolMonthAvg(db, school.id, month)
-  const gt = testStats(db, school.id, month, 'GT')
+  const gt = testStats(db, school.id, month, 'S4')
   const director = directorOf(db, school.id)
   const operator = operatorOf(db, school.id)
 
@@ -30,7 +30,7 @@ function SchoolPeek({ db, school, month, onClose, onOpenSynthesis, onOpenSupervi
     let sum = 0
     let n = 0
     MONTHS.forEach((m) => TESTS.forEach((t) => {
-      const score = recScore(testData(db, school.id, m, t.k)[student.id])
+      const score = recScore(testData(db, school.id, m, t.k)[student.id], t.k)
       if (score.complete) { sum += score.pct; n += 1 }
     }))
     return n ? Math.round(sum / n) : null

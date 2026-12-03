@@ -25,6 +25,20 @@ export function defaultDB() {
   }
 }
 
+// L'ancien « Grand Test » (GT) est désormais le test de la semaine 4 (S4).
+function migrateLegacyTests(store) {
+  const out = store || {}
+  Object.keys(out).forEach((sid) => {
+    const months = out[sid] || {}
+    Object.keys(months).forEach((m) => {
+      const tests = months[m] || {}
+      if (tests.GT && !tests.S4) tests.S4 = tests.GT
+      delete tests.GT
+    })
+  })
+  return out
+}
+
 function mergeSeedSchools(saved, freshSchools) {
   const list = Array.isArray(saved.schools) ? saved.schools : []
   const isPlaceholder = (s) => /^école\s*\d+$/i.test(String(s.name || '').trim())
@@ -64,8 +78,8 @@ export function loadDB() {
       thresholds: { ...fresh.thresholds, ...(saved.thresholds || {}) },
       bands: { ...fresh.bands, ...(saved.bands || {}) },
       students: saved.students || {},
-      grades: saved.grades || {},
-      locks: saved.locks || {},
+      grades: migrateLegacyTests(saved.grades),
+      locks: migrateLegacyTests(saved.locks),
       cellPVs: saved.cellPVs || {},
       schools,
       cells,

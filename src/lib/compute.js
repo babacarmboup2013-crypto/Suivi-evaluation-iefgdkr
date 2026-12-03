@@ -1,4 +1,4 @@
-import { RUBRICS, SUBJECTS, TESTS, TOTAL } from './constants'
+import { RUBRICS, SUBJECTS, TESTS, rubricKeysForTest, rubricsForTest, testMax } from './constants'
 import { clamp, num, pct } from './utils'
 
 export const schoolById = (db, id) => db.schools.find((s) => s.id === id)
@@ -41,37 +41,41 @@ export function isLocked(db, sid, month, test) {
   return Boolean(((db.locks[sid] || {})[month] || {})[test])
 }
 
-export function recStatus(rec) {
+export function recStatus(rec, test = 'S4') {
   if (!rec) return 'todo'
   if (rec.absent) return 'absent'
-  const filled = RUBRICS.filter((r) => {
-    const v = rec.vals?.[r.k]
+  const keys = rubricKeysForTest(test)
+  const filled = keys.filter((k) => {
+    const v = rec.vals?.[k]
     return v !== undefined && v !== null && v !== ''
   }).length
   if (filled === 0) return 'todo'
-  if (filled < RUBRICS.length) return 'partial'
+  if (filled < keys.length) return 'partial'
   return 'done'
 }
 
-export function recScore(rec) {
+export function recScore(rec, test = 'S4') {
   let score = 0
   let complete = true
-  RUBRICS.forEach((r) => {
-    const v = rec?.vals?.[r.k]
+  const keys = rubricKeysForTest(test)
+  keys.forEach((k) => {
+    const r = RUBRICS.find((x) => x.k === k)
+    const v = rec?.vals?.[k]
     if (v === undefined || v === null || v === '') complete = false
     else score += clamp(num(v), 0, r.max)
   })
-  return { score, pct: pct(score, TOTAL), complete }
+  return { score, pct: pct(score, testMax(test)), complete }
 }
 
-export function recMastery(db, rec) {
-  const score = recScore(rec)
-  const rub = RUBRICS.map((r) => {
-    const v = rec?.vals?.[r.k]
+export function recMastery(db, rec, test = 'S4') {
+  const score = recScore(rec, test)
+  const rub = rubricKeysForTest(test).map((k) => {
+    const v = rec?.vals?.[k]
     if (v === undefined || v === null || v === '') return null
-    return num(v) >= db.thresholds[r.k]
+    return num(v) >= db.thresholds[k]
   })
-  return { rub, total: score.score >= db.totalThreshold }
+  const threshold = test === 'S4' ? db.totalThreshold : testMax(test) / 2
+  return { rub, total: score.score >= threshold }
 }
 
 export function band(db, value) {
@@ -91,14 +95,14 @@ export function testStats(db, sid, month, test) {
   }
   students.forEach((student) => {
     const rec = data[student.id]
-    out[recStatus(rec)] += 1
-    const score = recScore(rec)
+    out[recStatus(rec, test)] += 1
+    const score = recScore(rec, test)
     if (score.complete && !rec?.absent) {
       out.scoreSum += score.score
       out.scored += 1
     }
   })
-  out.avg = out.scored ? Math.round((out.scoreSum / out.scored / TOTAL) * 100) : 0
+  out.avg = out.scored ? Math.round((out.scoreSum / out.scored / testMax(test)) * 100) : 0
   return out
 }
 
@@ -125,14 +129,14 @@ export function genderPerf(db, students, sid, month, test) {
     const k = g === 'M' ? 'M' : g === 'F' ? 'F' : 'other'
     base[k].n += 1
     const rec = data[st.id]
-    const score = recScore(rec)
+    const score = recScore(rec, test)
     if (score.complete && !rec?.absent) {
       base[k].scored += 1
       base[k].sum += score.score
     }
   })
   ;['M', 'F', 'other'].forEach((k) => {
-    base[k].avg = base[k].scored ? Math.round((base[k].sum / base[k].scored / TOTAL) * 100) : 0
+    base[k].avg = base[k].scored ? Math.round((base[k].sum / base[k].scored / testMax(test)) * 100) : 0
   })
   return base
 }
@@ -156,7 +160,9 @@ export function globalGenderStats(db, schools, month, test = null) {
     })
   })
   ;['M', 'F', 'other'].forEach((k) => {
-    base[k].avg = base[k].scored ? Math.round((base[k].sum / base[k].scored / TOTAL) * 100) : 0
+    base[k].avg = base[k].scored
+      ? Math.round((base[k].sum / base[k].scored / TESTS.reduce((s, t) => s + testMax(t.k), 0)) * 100)
+      : 0
   })
   return base
 }
@@ -182,7 +188,9 @@ export function globalStats(db, schools, month) {
       out.scoreSum += c.scoreSum
     })
   })
-  out.avg = out.scored ? Math.round((out.scoreSum / out.scored / TOTAL) * 100) : 0
+  out.avg = out.scored
+    ? Math.round((out.scoreSum / out.scored / TESTS.reduce((s, t) => s + testMax(t.k), 0)) * 100)
+    : 0
   return out
 }
 
@@ -200,7 +208,7 @@ export function rubricAverages(db, sid, month, test) {
   const students = studentsOf(db, sid)
   const data = testData(db, sid, month, test)
   const out = {}
-  RUBRICS.forEach((r) => {
+  rubricsForTest(test).forEach((r) => {
     let sum = 0
     let n = 0
     students.forEach((student) => {
@@ -222,15 +230,15 @@ export const RUBRIC_REMEDIATION = {
   maC: 'Résolution de problèmes guidés : lire l’énoncé, repérer les données, choisir l’opération, vérifier le résultat.',
   dmR: 'Rappels des savoirs Découverte du Monde : cartes/notions clés, questions courtes de rappel, support visuel.',
   dmC: 'Activités d’application DM : observer, classer, expliquer un phénomène simple à partir d’un document ou d’une situation.',
-  ddR: 'Renforcement des connaissances Droits & Devoirs : notions de citoyenneté, règles de vie, vocabulaire civique.',
-  ddC: 'Mises en situation DD : études de cas, jeux de rôle sur les droits/devoirs, justification orale ou écrite d’un choix.',
+  ddR: 'Renforcement des connaissances EDD : développement durable, citoyenneté, règles de vie et vocabulaire civique.',
+  ddC: 'Mises en situation EDD : études de cas, jeux de rôle sur les pratiques durables, justification orale ou écrite d’un choix.',
 }
 
-export function studentRemediation(db, rec) {
-  if (!rec) return [{ type: 'missing', text: 'Aucune saisie : faire passer l’évaluation et compléter les 8 rubriques.' }]
+export function studentRemediation(db, rec, test = 'S4') {
+  if (!rec) return [{ type: 'missing', text: `Aucune saisie : faire passer l’évaluation et compléter les ${rubricKeysForTest(test).length} rubriques.` }]
   if (rec.absent) return [{ type: 'absent', text: 'Élève absent : programmer une session de rattrapage et saisir les notes.' }]
   const items = []
-  RUBRICS.forEach((r) => {
+  rubricsForTest(test).forEach((r) => {
     const v = rec.vals?.[r.k]
     if (v === undefined || v === null || v === '') {
       items.push({ type: 'missing', rubric: r, text: `${r.short} non saisi : compléter la note pour évaluer la maîtrise.` })
@@ -258,10 +266,10 @@ export function schoolTestSolutions(db, sid, month, test) {
   const actions = []
   if (!students.length) return ['Ajouter la liste des élèves avant l’analyse.']
   if (stats.done === 0 && stats.partial === 0 && stats.absent === 0) return ['Aucune note saisie pour ce test.']
-  if (stats.partial > 0) actions.push(`${stats.partial} copie(s) partielle(s) : compléter toutes les rubriques pour fiabiliser l’analyse.`)
+  if (stats.partial > 0) actions.push(`${stats.partial} copie(s) partielle(s) : compléter toutes les rubriques du test pour fiabiliser l’analyse.`)
   if (stats.absent > 0) actions.push(`${stats.absent} élève(s) absent(s) : organiser un rattrapage et saisir les résultats.`)
 
-  const weakRubrics = RUBRICS.map((r) => {
+  const weakRubrics = rubricsForTest(test).map((r) => {
     let below = 0, n = 0, sum = 0
     students.forEach((st) => {
       const v = data[st.id]?.vals?.[r.k]
@@ -280,7 +288,7 @@ export function schoolTestSolutions(db, sid, month, test) {
   const need = students.filter((st) => {
     const rec = data[st.id]
     if (!rec || rec.absent) return true
-    const m = recMastery(db, rec)
+    const m = recMastery(db, rec, test)
     return !m.total
   })
   if (need.length) actions.push(`${need.length} élève(s) à remédier : constituer un groupe de besoin, séances courtes 2x/semaine, suivi sur 2 semaines.`)
@@ -290,24 +298,21 @@ export function schoolTestSolutions(db, sid, month, test) {
 }
 
 export function remediation(db, sid, month) {
-  const stats = testStats(db, sid, month, 'GT')
-  const reference = stats.scored
-    ? 'GT'
-    : (['S4', 'S3', 'S2', 'S1'].find((k) => testStats(db, sid, month, k).scored) || 'S1')
+  const reference = TESTS.map((t) => t.k).find((k) => testStats(db, sid, month, k).scored) || 'S4'
   const data = testData(db, sid, month, reference)
   return studentsOf(db, sid).filter((student) => {
     const rec = data[student.id]
     if (!rec || rec.absent) return true
-    const mastery = recMastery(db, rec)
+    const mastery = recMastery(db, rec, reference)
     return !mastery.total || mastery.rub.filter((x) => x === false).length >= 2
   })
 }
 
 export function diagnose(db, sid, month) {
   const students = studentsOf(db, sid)
-  const gt = testStats(db, sid, month, 'GT')
-  const hebdo = [1, 2, 3, 4].map((i) => testStats(db, sid, month, `S${i}`))
-  const reference = gt.scored ? 'GT' : 'S4'
+  const gt = testStats(db, sid, month, 'S4')
+  const hebdo = [1, 2, 3].map((i) => testStats(db, sid, month, `S${i}`))
+  const reference = 'S4'
   const ra = rubricAverages(db, sid, month, reference)
   const weakest = RUBRICS.slice().sort((a, b) => ra[a.k].avg - ra[b.k].avg).slice(0, 3)
   const acts = []
@@ -364,5 +369,5 @@ export function testAverageForSchools(db, schools, month, test) {
       n += c.scored
     }
   })
-  return n ? Math.round((sum / n / TOTAL) * 100) : 0
+  return n ? Math.round((sum / n / testMax(test)) * 100) : 0
 }

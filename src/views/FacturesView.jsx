@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Card, Kpi } from '../components/ui'
-import { MONTHS, RUBRICS, STATUS_LABEL, TESTS, TOTAL } from '../lib/constants'
+import { MONTHS, STATUS_LABEL, TESTS, rubricsForTest, testMax } from '../lib/constants'
 import {
   band, genderCounts, recMastery, recScore, recStatus, schoolTestSolutions, studentRemediation, testStats, studentsOf,
   visibleSchools,
@@ -45,7 +45,7 @@ export default function FacturesView() {
       const c = testStats(db, s.id, month, testKey)
       out.done += c.done; out.absent += c.absent; out.scored += c.scored; out.scoreSum += c.scoreSum
     })
-    out.avg = out.scored ? Math.round((out.scoreSum / out.scored / TOTAL) * 100) : 0
+    out.avg = out.scored ? Math.round((out.scoreSum / out.scored / testMax(testKey)) * 100) : 0
     return out
   }
 
@@ -63,22 +63,22 @@ export default function FacturesView() {
     let good = 0
     sts.forEach((st) => {
       const rec = (db.grades[sid] || {})[month]?.[testKey]?.[st.id] || {}
-      const score = recScore(rec)
+      const score = recScore(rec, testKey)
       if (score.complete && !rec?.absent && score.pct >= masteryThreshold) good += 1
     })
     return sts.length ? Math.round((good / sts.length) * 100) : 0
   }
 
   const exportFicheCSV = () => {
-    const rows = [['Mois', 'Test', 'Entité', 'École', 'District', 'ID élève', 'Nom élève', 'Genre', ...RUBRICS.map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut', 'Absent']]
+    const rows = [['Mois', 'Test', 'Entité', 'École', 'District', 'ID élève', 'Nom élève', 'Genre', ...rubricsForTest(test).map((r) => `${r.short} /${r.max}`), `Total /${testMax(test)}`, '%', 'Statut', 'Absent']]
     scoped.forEach((s) => studentsOf(db, s.id).forEach((st) => {
       const rec = (((db.grades || {})[s.id] || {})[month] || {})[test]?.[st.id] || {}
-      const score = recScore(rec)
+      const score = recScore(rec, test)
       rows.push([
         month, testOf(test).label, single ? single.name : entity, s.name, s.district ?? s.zone ?? '',
         st.id, studentDisplayName(st), st.genre === 'M' ? 'M' : st.genre === 'F' ? 'F' : '',
-        ...RUBRICS.map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])),
-        score.score, score.pct, STATUS_LABEL[recStatus(rec)], rec.absent ? 'Oui' : 'Non',
+        ...rubricsForTest(test).map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])),
+        score.score, score.pct, STATUS_LABEL[recStatus(rec, test)], rec.absent ? 'Oui' : 'Non',
       ])
     }))
     downloadFile(`fiche_${month}_${test}.csv`, toCSV(rows), 'text/csv;charset=utf-8')
@@ -101,7 +101,7 @@ export default function FacturesView() {
         </select>
         {' '}· Test :{' '}
         <select value={test} onChange={(e) => setTest(e.target.value)}>
-          <option value="ALL">Tous les tests (Hebdo + Mensuel)</option>
+          <option value="ALL">Tous les tests (S1 à S4 · Grand Test)</option>
           {TESTS.map((t) => <option key={t.k} value={t.k}>{t.label} — {t.desc}</option>)}
         </select>
         {' '}· Périmètre :{' '}
@@ -132,28 +132,27 @@ export default function FacturesView() {
         const c = sid ? testStats(db, sid, month, tk) : null
         const mastery = masteryRateFor(tk)
         const solutions = sid ? schoolTestSolutions(db, sid, month, tk) : []
+        const testRubrics = rubricsForTest(tk)
         const ra = sid ? (() => {
           const raMap = {}
-          ;['lcR', 'lcC', 'maR', 'maC', 'dmR', 'dmC', 'ddR', 'ddC'].forEach((k) => { raMap[k] = { avg: 0, n: 0 } })
           const students = studentsOf(db, sid)
           const data = (db.grades[sid] || {})[month]?.[tk] || {}
-          ;['lcR', 'lcC', 'maR', 'maC', 'dmR', 'dmC', 'ddR', 'ddC'].forEach((k) => {
+          testRubrics.forEach((r) => {
             let sum = 0
             let n = 0
             students.forEach((stu) => {
-              const v = data[stu.id]?.vals?.[k]
+              const v = data[stu.id]?.vals?.[r.k]
               if (v !== undefined && v !== null && v !== '') { sum += Number(v); n += 1 }
             })
-            raMap[k] = { avg: n ? Math.round((sum / n / 50) * 100) : 0, n }
+            raMap[r.k] = { avg: n ? Math.round((sum / n / r.max) * 100) : 0, n }
           })
           return raMap
         })() : null
         const pointsFaibles = (() => {
           if (!ra) return []
           const list = []
-          ;['lcR', 'lcC', 'maR', 'maC', 'dmR', 'dmC', 'ddR', 'ddC'].forEach((k) => {
-            const r = RUBRICS.find((x) => x.k === k)
-            const v = ra[k]
+          testRubrics.forEach((r) => {
+            const v = ra[r.k]
             if (v && v.n > 0 && v.avg < 60) list.push({ short: r.short, avg: v.avg, n: v.n })
           })
           return list.sort((a, b) => a.avg - b.avg).slice(0, 3)
@@ -161,9 +160,8 @@ export default function FacturesView() {
         const pointsForts = (() => {
           if (!ra) return []
           const list = []
-          ;['lcR', 'lcC', 'maR', 'maC', 'dmR', 'dmC', 'ddR', 'ddC'].forEach((k) => {
-            const r = RUBRICS.find((x) => x.k === k)
-            const v = ra[k]
+          testRubrics.forEach((r) => {
+            const v = ra[r.k]
             if (v && v.n > 0 && v.avg >= 60) list.push({ short: r.short, avg: v.avg, n: v.n })
           })
           return list.sort((a, b) => b.avg - a.avg).slice(0, 3)
@@ -185,25 +183,25 @@ export default function FacturesView() {
                     <thead>
                       <tr>
                         <th>Élève</th><th>Genre</th>
-                        {RUBRICS.map((r) => <th key={r.k} className="num">{r.short} /{r.max}</th>)}
-                        <th className="num">Total /{TOTAL}</th><th className="num">%</th><th>Palier</th><th>Statut</th><th>Absent</th>
+                        {testRubrics.map((r) => <th key={r.k} className="num">{r.short} /{r.max}</th>)}
+                        <th className="num">Total /{testMax(tk)}</th><th className="num">%</th><th>Palier</th><th>Statut</th><th>Absent</th>
                       </tr>
                     </thead>
                     <tbody>
                       {studentsOf(db, sid).map((stu) => {
                         const rec = (((db.grades || {})[sid] || {})[month] || {})[tk]?.[stu.id] || {}
-                        const score = recScore(rec)
+                        const score = recScore(rec, tk)
                         const level = band(db, score.pct)
-                        const items = studentRemediation(db, rec)
+                        const items = studentRemediation(db, rec, tk)
                         return (
                           <tr key={stu.id}>
                             <td><b>{studentDisplayName(stu)}</b></td>
                             <td>{stu.genre === 'M' ? 'M' : stu.genre === 'F' ? 'F' : '—'}</td>
-                            {RUBRICS.map((r) => <td key={r.k} className="num">{rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k]}</td>)}
+                            {testRubrics.map((r) => <td key={r.k} className="num">{rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k]}</td>)}
                             <td className="num">{score.score}</td>
                             <td className="num">{score.pct} %</td>
                             <td><span className={`badge ${level.cls}`}>{level.label}</span></td>
-                            <td><span className={`badge ${recStatus(rec)}`}>{STATUS_LABEL[recStatus(rec)]}</span></td>
+                            <td><span className={`badge ${recStatus(rec, tk)}`}>{STATUS_LABEL[recStatus(rec, tk)]}</span></td>
                             <td>{rec.absent ? 'Oui' : 'Non'}</td>
                           </tr>
                         )

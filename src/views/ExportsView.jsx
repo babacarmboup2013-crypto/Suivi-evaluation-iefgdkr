@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Card, FileButton } from '../components/ui'
-import { MONTHS, RUBRICS, STATUS_LABEL, TESTS } from '../lib/constants'
+import { MONTHS, STATUS_LABEL, TESTS, rubricsForTest } from '../lib/constants'
 import { recScore, recStatus, testStats, visibleSchools } from '../lib/compute'
 import { downloadFile, mergeInto, toCSV, studentDisplayName } from '../lib/utils'
 
@@ -11,14 +11,14 @@ export default function ExportsView() {
   const [schoolId, setSchoolId] = useState(schools[0]?.id || '')
 
   const exportGradesCSV = () => {
-    const rows = [['École', 'District', 'Mois', 'Test', 'ID élève', 'Nom élève', 'Genre', ...RUBRICS.map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut', 'Absent']]
+    const rows = [['École', 'District', 'Mois', 'Test', 'ID élève', 'Nom élève', 'Genre', ...rubricsForTest('S4').map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut', 'Absent']]
     schools.forEach((s) => MONTHS.forEach((m) => TESTS.forEach((t) => (db.students[s.id] || []).forEach((st) => {
       const rec = (((db.grades[s.id] || {})[m] || {})[t.k] || {})[st.id] || {}
-      const score = recScore(rec)
+      const score = recScore(rec, t.k)
       rows.push([
         s.name, s.district ?? s.zone ?? '', m, t.label, st.id, studentDisplayName(st), st.genre === 'M' ? 'M' : st.genre === 'F' ? 'F' : '',
-        ...RUBRICS.map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])),
-        score.score, score.pct, STATUS_LABEL[recStatus(rec)], rec.absent ? 'Oui' : 'Non',
+        ...rubricsForTest('S4').map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])),
+        score.score, score.pct, STATUS_LABEL[recStatus(rec, t.k)], rec.absent ? 'Oui' : 'Non',
       ])
     }))))
     downloadFile('notes_cm2_complet.csv', toCSV(rows), 'text/csv;charset=utf-8')
@@ -104,11 +104,11 @@ export default function ExportsView() {
           }}>⬇ JSON de l’école</button>
           <button className="btn" disabled={!schoolId} onClick={() => {
             const school = schools.find((s) => s.id === schoolId)
-            const rows = [['Mois', 'Test', 'Élève', 'Genre', ...RUBRICS.map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut']]
+            const rows = [['Mois', 'Test', 'Élève', 'Genre', ...rubricsForTest('S4').map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut']]
             MONTHS.forEach((m) => TESTS.forEach((t) => (db.students[schoolId] || []).forEach((st) => {
               const rec = (((db.grades[schoolId] || {})[m] || {})[t.k] || {})[st.id] || {}
-              const score = recScore(rec)
-              rows.push([m, t.label, studentDisplayName(st), st.genre === 'M' ? 'M' : st.genre === 'F' ? 'F' : '', ...RUBRICS.map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])), score.score, score.pct, STATUS_LABEL[recStatus(rec)]])
+              const score = recScore(rec, t.k)
+              rows.push([m, t.label, studentDisplayName(st), st.genre === 'M' ? 'M' : st.genre === 'F' ? 'F' : '', ...rubricsForTest('S4').map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])), score.score, score.pct, STATUS_LABEL[recStatus(rec, t.k)]])
             })))
             downloadFile(`ecole_${school.name.replace(/[^\w-]/g, '_')}_notes.csv`, toCSV(rows), 'text/csv;charset=utf-8')
           }}>⬇ CSV de l’école</button>

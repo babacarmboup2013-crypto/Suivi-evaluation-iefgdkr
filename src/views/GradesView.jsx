@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Badge, Card } from '../components/ui'
-import { MONTHS, RUBRICS, STATUS_LABEL, TESTS, TOTAL } from '../lib/constants'
+import { MONTHS, STATUS_LABEL, TESTS, rubricsForTest, testMax } from '../lib/constants'
 import {
   band, genderCounts, genderPerf, isLocked, recMastery, recScore, recStatus, schoolById,
   schoolTestSolutions, studentRemediation, studentsOf, testData, testStats,
@@ -24,10 +24,12 @@ export default function GradesView() {
   const gPerf = genderPerf(db, students, sid, month, test)
   const qn = q.trim().toLowerCase()
   const filtered = qn ? students.filter((s) => studentDisplayName(s).toLowerCase().includes(qn)) : students
+  const rubrics = rubricsForTest(test)
+  const max = testMax(test)
 
   const setGrade = (studentId, rubricKey, raw) => {
     if (locked) return
-    const rubric = RUBRICS.find((r) => r.k === rubricKey)
+    const rubric = rubrics.find((r) => r.k === rubricKey)
     const value = raw === '' ? null : clamp(Math.round(num(raw)), 0, rubric.max)
     updateDB((d) => {
       d.grades[sid] = d.grades[sid] || {}
@@ -121,8 +123,10 @@ export default function GradesView() {
         {locked && <div className="note danger">🔒 La saisie de ce test est verrouillée par l’administrateur. Contactez-le pour la déverrouiller.</div>}
 
         <div className="note">
-          {RUBRICS.map((r) => <span key={r.k} className="mini">{r.short} ≥ {db.thresholds[r.k]} · </span>)}
-          <span className="mini">Total ≥ {db.totalThreshold}</span>
+          <b>{test === 'S4' ? 'Grand Test — toutes les rubriques' : TESTS.find((t) => t.k === test)?.desc}</b>
+          {' · '}
+          {rubrics.map((r) => <span key={r.k} className="mini">{r.short} ≥ {db.thresholds[r.k]} · </span>)}
+          <span className="mini">Total ≥ {test === 'S4' ? db.totalThreshold : max / 2}/{max}</span>
           <br />
           Statuts : <Badge tone="todo">À noter</Badge> <Badge tone="partial">Partiel</Badge> <Badge tone="done">Noté</Badge> <Badge tone="absent">Absent</Badge>
           {' · '}Seuil de maîtrise : 50 % par rubrique.
@@ -143,21 +147,21 @@ export default function GradesView() {
             <thead>
               <tr>
                 <th>Élève</th>
-                {RUBRICS.map((r) => <th key={r.k} className="num" title={r.label}>{r.short}<br /><span className="mini">/{r.max}</span></th>)}
+                {rubrics.map((r) => <th key={r.k} className="num" title={r.label}>{r.short}<br /><span className="mini">/{r.max}</span></th>)}
                 <th className="num">Total</th><th>Palier</th><th>Maîtrise</th><th>Statut</th><th>Absent</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((st) => {
                 const rec = data[st.id]
-                const score = recScore(rec)
-                const mastery = recMastery(db, rec)
-                const status = recStatus(rec)
+                const score = recScore(rec, test)
+                const mastery = recMastery(db, rec, test)
+                const status = recStatus(rec, test)
                 const b = band(db, score.pct)
                 return (
                   <tr key={st.id}>
                     <td><b>{studentDisplayName(st)}</b></td>
-                    {RUBRICS.map((r) => (
+                    {rubrics.map((r) => (
                       <td key={r.k} className="num">
                         <input
                           type="number" min="0" max={r.max} step="1"
@@ -168,9 +172,9 @@ export default function GradesView() {
                         />
                       </td>
                     ))}
-                    <td className="num">{score.score} / {TOTAL} <span className="mini">({score.pct} %)</span></td>
+                    <td className="num">{score.score} / {max} <span className="mini">({score.pct} %)</span></td>
                     <td><Badge tone={b.cls}>{b.label}</Badge></td>
-                    <td className="num">{mastery.rub.filter((x) => x === true).length}/8{mastery.total ? ' ✔' : ''}</td>
+                    <td className="num">{mastery.rub.filter((x) => x === true).length}/{rubrics.length}{mastery.total ? ' ✔' : ''}</td>
                     <td><Badge tone={status}>{STATUS_LABEL[status]}</Badge></td>
                     <td>
                       <input
@@ -211,6 +215,8 @@ function StudentReportModal({ db, sid, month, test, onClose }) {
   const data = testData(db, sid, month, test)
   const stats = testStats(db, sid, month, test)
   const testLabel = TESTS.find((t) => t.k === test)?.label || test
+  const rubrics = rubricsForTest(test)
+  const max = testMax(test)
   const solutions = schoolTestSolutions(db, sid, month, test)
   const gCount = genderCounts(students)
   const gPerf = genderPerf(db, students, sid, month, test)
@@ -243,30 +249,30 @@ function StudentReportModal({ db, sid, month, test, onClose }) {
               <thead>
                 <tr>
                   <th>Élève</th>
-                  {RUBRICS.map((r) => <th key={r.k} className="num" title={r.label}>{r.short}<br /><span className="mini">/{r.max}</span></th>)}
+                  {rubrics.map((r) => <th key={r.k} className="num" title={r.label}>{r.short}<br /><span className="mini">/{r.max}</span></th>)}
                   <th className="num">Total</th><th>%</th><th>/20</th><th>Palier</th><th>Maîtrise</th><th>Statut</th>
                 </tr>
               </thead>
               <tbody>
                 {students.map((st) => {
                   const rec = data[st.id]
-                  const score = recScore(rec)
-                  const mastery = recMastery(db, rec)
-                  const status = recStatus(rec)
+                  const score = recScore(rec, test)
+                  const mastery = recMastery(db, rec, test)
+                  const status = recStatus(rec, test)
                   const b = band(db, score.pct)
                   return (
                     <tr key={st.id}>
                       <td><b>{studentDisplayName(st)}</b></td>
-                      {RUBRICS.map((r) => {
+                      {rubrics.map((r) => {
                         const v = rec?.vals?.[r.k]
                         const ok = v !== undefined && v !== null && v !== '' ? Number(v) >= db.thresholds[r.k] : null
                         return <td key={r.k} className="num" style={{ color: ok === false ? '#dc2626' : ok === true ? '#15803d' : undefined }}>{v ?? '—'}</td>
                       })}
-                      <td className="num">{score.score}/{TOTAL}</td>
+                      <td className="num">{score.score}/{max}</td>
                       <td className="num">{score.pct} %</td>
-                      <td className="num">{(score.score / TOTAL * 20).toFixed(1).replace('.', ',')}</td>
+                      <td className="num">{(score.score / max * 20).toFixed(1).replace('.', ',')}</td>
                       <td><Badge tone={b.cls}>{b.label}</Badge></td>
-                      <td className="num">{mastery.rub.filter((x) => x === true).length}/8{mastery.total ? ' ✔' : ''}</td>
+                      <td className="num">{mastery.rub.filter((x) => x === true).length}/{rubrics.length}{mastery.total ? ' ✔' : ''}</td>
                       <td><Badge tone={status}>{STATUS_LABEL[status]}</Badge></td>
                     </tr>
                   )
@@ -280,7 +286,7 @@ function StudentReportModal({ db, sid, month, test, onClose }) {
             <div className="card-body" style={{ maxHeight: '28vh', overflow: 'auto' }}>
               {students.map((st) => {
                 const rec = data[st.id]
-                const items = studentRemediation(db, rec)
+                const items = studentRemediation(db, rec, test)
                 const hasIssue = items.some((i) => i.type !== 'ok')
                 const open = openStudent === st.id
                 return (

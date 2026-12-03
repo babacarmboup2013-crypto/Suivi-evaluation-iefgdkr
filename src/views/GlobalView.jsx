@@ -1,6 +1,6 @@
 import { useApp } from '../context/AppContext'
 import { Bars, Card, Kpi, LineChart } from '../components/ui'
-import { MONTHS, RUBRICS, STATUS_LABEL, TESTS } from '../lib/constants'
+import { MONTHS, RUBRICS, STATUS_LABEL, TESTS, rubricsForTest } from '../lib/constants'
 import {
   band, globalGenderStats, globalStats, recScore, recStatus, remediation, rubricAverages,
   schoolMonthAvg, testAverageForSchools, visibleSchools,
@@ -53,14 +53,14 @@ export default function GlobalView() {
   }
 
   const exportGradesCSV = () => {
-    const rows = [['École', 'District', 'Mois', 'Test', 'ID élève', 'Nom élève', 'Genre', ...RUBRICS.map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut', 'Absent']]
+    const rows = [['École', 'District', 'Mois', 'Test', 'ID élève', 'Nom élève', 'Genre', ...rubricsForTest('S4').map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut', 'Absent']]
     schools.forEach((s) => MONTHS.forEach((m) => TESTS.forEach((t) => (db.students[s.id] || []).forEach((st) => {
       const rec = (((db.grades[s.id] || {})[m] || {})[t.k] || {})[st.id] || {}
-      const score = recScore(rec)
+      const score = recScore(rec, t.k)
       rows.push([
         s.name, s.district ?? s.zone ?? '', m, t.label, st.id, studentDisplayName(st), st.genre === 'M' ? 'M' : st.genre === 'F' ? 'F' : '',
-        ...RUBRICS.map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])),
-        score.score, score.pct, STATUS_LABEL[recStatus(rec)], rec.absent ? 'Oui' : 'Non',
+        ...rubricsForTest('S4').map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])),
+        score.score, score.pct, STATUS_LABEL[recStatus(rec, t.k)], rec.absent ? 'Oui' : 'Non',
       ])
     }))))
     downloadFile('notes_cm2_complet.csv', toCSV(rows), 'text/csv;charset=utf-8')
@@ -104,7 +104,7 @@ export default function GlobalView() {
 
       <Card title="Évolution globale — hebdomadaires vs Grand Test">
         <LineChart labels={TESTS.map((t) => t.label)} series={[{ name: 'Moyenne toutes écoles', color: '#1d4ed8', values: testSeries }]} />
-        <div className="note">Le point GT correspond au Grand Test Mensuel. La ligne pointillée matérialise le seuil de 50 %.</div>
+        <div className="note">Le point S4 correspond au Grand Test (semaine 4, toutes les rubriques). La ligne pointillée matérialise le seuil de 50 %.</div>
       </Card>
 
       <Card title="Évolution mois par mois (moyenne globale)">

@@ -66,11 +66,10 @@ export const CELLS_22 = Array.from({ length: 22 }, (_, i) => {
 export const cellSeedId = (index) => `cell${String(index + 1).padStart(2, '0')}`
 
 export const TESTS = [
-  { k: 'S1', label: 'S1', desc: 'Hebdo 1' },
-  { k: 'S2', label: 'S2', desc: 'Hebdo 2' },
-  { k: 'S3', label: 'S3', desc: 'Hebdo 3' },
-  { k: 'S4', label: 'S4', desc: 'Hebdo 4' },
-  { k: 'GT', label: 'Grand Test', desc: 'Mensuel' },
+  { k: 'S1', label: 'S1', desc: 'LC Ressources & Compétences' },
+  { k: 'S2', label: 'S2', desc: 'Maths Ressources & Compétences' },
+  { k: 'S3', label: 'S3', desc: 'DM & EDD Ressources & Compétences' },
+  { k: 'S4', label: 'Grand Test', desc: 'Semaine 4 · Toutes rubriques' },
 ]
 
 export const RUBRICS = [
@@ -80,17 +79,32 @@ export const RUBRICS = [
   { k: 'maC', label: 'Mathématiques — Compétences', short: 'Maths · Compétences', max: 60, subject: 'Mathématiques' },
   { k: 'dmR', label: 'Découverte du Monde — Ressources', short: 'DM · Ressources', max: 24, subject: 'Découverte du Monde' },
   { k: 'dmC', label: 'Découverte du Monde — Compétences', short: 'DM · Compétences', max: 16, subject: 'Découverte du Monde' },
-  { k: 'ddR', label: 'Développement Durable — Ressources', short: 'DD · Ressources', max: 24, subject: 'Développement Durable' },
-  { k: 'ddC', label: 'Développement Durable — Compétences', short: 'DD · Compétences', max: 16, subject: 'Développement Durable' },
+  { k: 'ddR', label: 'Éducation au Développement Durable — Ressources', short: 'EDD · Ressources', max: 24, subject: 'Éducation au Développement Durable' },
+  { k: 'ddC', label: 'Éducation au Développement Durable — Compétences', short: 'EDD · Compétences', max: 16, subject: 'Éducation au Développement Durable' },
 ]
 
 export const TOTAL = 280
+
+// Rubriques évaluées selon le test de la semaine
+export const TEST_RUBRICS = {
+  S1: ['lcR', 'lcC'],
+  S2: ['maR', 'maC'],
+  S3: ['dmR', 'dmC', 'ddR', 'ddC'],
+  // Le Grand Test (semaine 4) regroupe toutes les rubriques
+  S4: ['lcR', 'lcC', 'maR', 'maC', 'dmR', 'dmC', 'ddR', 'ddC'],
+}
+
+export const rubricKeysForTest = (test) => TEST_RUBRICS[test] || TEST_RUBRICS.S4
+export const rubricsForTest = (test) => rubricKeysForTest(test)
+  .map((k) => RUBRICS.find((r) => r.k === k))
+  .filter(Boolean)
+export const testMax = (test) => rubricsForTest(test).reduce((sum, r) => sum + r.max, 0)
 
 export const SUBJECTS = [
   { name: 'Langue & Communication', r: 'lcR', c: 'lcC', max: 100 },
   { name: 'Mathématiques', r: 'maR', c: 'maC', max: 100 },
   { name: 'Découverte du Monde', r: 'dmR', c: 'dmC', max: 40 },
-  { name: 'Développement Durable', r: 'ddR', c: 'ddC', max: 40 },
+  { name: 'Éducation au Développement Durable', r: 'ddR', c: 'ddC', max: 40 },
 ]
 
 export const STATUS_LABEL = {

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Badge, Card, FileButton, Kpi, Modal } from '../components/ui'
-import { MONTHS, RUBRICS, STATUS_LABEL, TESTS, TOTAL } from '../lib/constants'
+import { MONTHS, STATUS_LABEL, TESTS, rubricsForTest, testMax } from '../lib/constants'
 import {
   band, genderCounts, genderPerf, globalGenderStats, globalStats, isLocked, recMastery, recScore, recStatus,
   schoolTestSolutions, studentRemediation, studentsOf, testData, testStats, visibleSchools,
@@ -188,6 +188,8 @@ function TestReportModal({ db, report, onClose }) {
   const solutions = schoolTestSolutions(db, report.sid, report.month, report.test)
   const gCount = genderCounts(students)
   const gPerf = genderPerf(db, students, report.sid, report.month, report.test)
+  const rubrics = rubricsForTest(report.test)
+  const max = testMax(report.test)
 
   return (
     <Modal title={`Synthèse individuelle — ${school?.name || ''} · ${report.month} · ${testLabel}`} onClose={onClose}>
@@ -214,26 +216,26 @@ function TestReportModal({ db, report, onClose }) {
           <thead>
             <tr>
               <th>Élève</th>
-              {RUBRICS.map((r) => <th key={r.k} className="num" title={r.label}>{r.short}<br /><span className="mini">/{r.max}</span></th>)}
+              {rubrics.map((r) => <th key={r.k} className="num" title={r.label}>{r.short}<br /><span className="mini">/{r.max}</span></th>)}
               <th className="num">Total</th><th>%</th><th>Palier</th><th>Statut</th>
             </tr>
           </thead>
           <tbody>
             {students.map((st) => {
               const rec = data[st.id]
-              const score = recScore(rec)
-              const mastery = recMastery(db, rec)
-              const status = recStatus(rec)
+              const score = recScore(rec, report.test)
+              const mastery = recMastery(db, rec, report.test)
+              const status = recStatus(rec, report.test)
               const b = band(db, score.pct)
               return (
                 <tr key={st.id}>
                   <td><b>{studentDisplayName(st)}</b></td>
-                  {RUBRICS.map((r) => {
+                  {rubrics.map((r) => {
                     const v = rec?.vals?.[r.k]
                     const ok = v !== undefined && v !== null && v !== '' ? Number(v) >= db.thresholds[r.k] : null
                     return <td key={r.k} className="num" style={{ color: ok === false ? '#dc2626' : ok === true ? '#15803d' : undefined }}>{v ?? '—'}</td>
                   })}
-                  <td className="num">{score.score}/{TOTAL}</td>
+                  <td className="num">{score.score}/{max}</td>
                   <td className="num">{score.pct} %</td>
                   <td><Badge tone={b.cls}>{b.label}</Badge></td>
                   <td><Badge tone={status}>{STATUS_LABEL[status]}</Badge></td>
@@ -249,7 +251,7 @@ function TestReportModal({ db, report, onClose }) {
         <div className="card-body" style={{ maxHeight: '24vh', overflow: 'auto' }}>
           {students.map((st) => {
             const rec = data[st.id]
-            const items = studentRemediation(db, rec)
+            const items = studentRemediation(db, rec, report.test)
             const hasIssue = items.some((i) => i.type !== 'ok')
             const open = openStudent === st.id
             return (

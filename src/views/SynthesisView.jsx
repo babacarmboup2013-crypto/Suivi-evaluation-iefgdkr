@@ -1,6 +1,6 @@
 import { useApp } from '../context/AppContext'
 import { Badge, Bars, Card, Kpi, LineChart } from '../components/ui'
-import { MONTHS, RUBRICS, STATUS_LABEL, TESTS } from '../lib/constants'
+import { MONTHS, STATUS_LABEL, TESTS, rubricsForTest, testMax } from '../lib/constants'
 import {
   band, diagnose, genderCounts, genderPerf, recMastery, recScore, recStatus, schoolById, schoolMonthAvg,
   studentsOf, testData, testStats, visibleSchools,
@@ -32,8 +32,8 @@ export default function SynthesisView() {
 
   const students = studentsOf(db, sid)
   const diag = diagnose(db, sid, month)
-  const gt = testStats(db, sid, month, 'GT')
-  const hebdo = TESTS.slice(0, 4).map((t) => testStats(db, sid, month, t.k))
+  const gt = testStats(db, sid, month, 'S4')
+  const hebdo = TESTS.slice(0, 3).map((t) => testStats(db, sid, month, t.k))
   const reference = diag.reference
   const data = testData(db, sid, month, reference)
   const avg = schoolMonthAvg(db, sid, month)
@@ -49,14 +49,14 @@ export default function SynthesisView() {
   }
 
   const exportCSV = () => {
-    const rows = [['Mois', 'Test', 'Élève', 'Genre', ...RUBRICS.map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut']]
+    const rows = [['Mois', 'Test', 'Élève', 'Genre', ...rubricsForTest('S4').map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut']]
     MONTHS.forEach((m) => TESTS.forEach((t) => studentsOf(db, sid).forEach((st) => {
       const rec = testData(db, sid, m, t.k)[st.id] || {}
-      const score = recScore(rec)
+      const score = recScore(rec, t.k)
       rows.push([
         m, t.label, studentDisplayName(st), st.genre === 'M' ? 'M' : st.genre === 'F' ? 'F' : '',
-        ...RUBRICS.map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])),
-        score.score, score.pct, STATUS_LABEL[recStatus(rec)],
+        ...rubricsForTest('S4').map((r) => (rec.vals?.[r.k] === undefined ? '' : rec.vals[r.k])),
+        score.score, score.pct, STATUS_LABEL[recStatus(rec, t.k)],
       ])
     })))
     downloadFile(`ecole_${school.name.replace(/[^\w-]/g, '_')}_notes.csv`, toCSV(rows), 'text/csv;charset=utf-8')
@@ -87,7 +87,7 @@ export default function SynthesisView() {
         <Kpi label="À remédier" value={diag.need.length} />
       </div>
 
-      <Card title={`Répartition par genre — ${reference === 'GT' ? 'Grand Test Mensuel' : `Test ${reference}`}`}>
+      <Card title={`Répartition par genre — ${reference === 'S4' ? 'Grand Test' : `Test ${reference}`}`}>
         <div className="grid-4">
           <Kpi label="Filles" value={gCount.F} hint={`${students.length ? Math.round((gCount.F / students.length) * 100) : 0} %`} />
           <Kpi label="Garçons" value={gCount.M} hint={`${students.length ? Math.round((gCount.M / students.length) * 100) : 0} %`} />
@@ -104,11 +104,11 @@ export default function SynthesisView() {
           />
         </Card>
         <Card title={`Maîtrise des rubriques (test : ${reference})`}>
-          <Bars items={RUBRICS.map((r) => ({ label: r.short, value: diag.ra[r.k].avg, color: r.k.endsWith('C') ? '#3b82f6' : '#1d4ed8' }))} />
+          <Bars items={rubricsForTest(reference).map((r) => ({ label: r.short, value: diag.ra[r.k]?.avg || 0, color: r.k.endsWith('C') ? '#3b82f6' : '#1d4ed8' }))} />
         </Card>
       </div>
 
-      <Card title={`Détail des élèves — ${reference === 'GT' ? 'Grand Test Mensuel' : `Test ${reference}`}`}>
+      <Card title={`Détail des élèves — ${reference === 'S4' ? 'Grand Test' : `Test ${reference}`}`}>
         {students.length ? (
           <div className="table-wrap">
             <table>
@@ -116,17 +116,17 @@ export default function SynthesisView() {
               <tbody>
                 {students.map((st) => {
                   const rec = data[st.id]
-                  const score = recScore(rec)
-                  const mastery = recMastery(db, rec)
-                  const status = recStatus(rec)
+                  const score = recScore(rec, reference)
+                  const mastery = recMastery(db, rec, reference)
+                  const status = recStatus(rec, reference)
                   const b = band(db, score.pct)
                   return (
                     <tr key={st.id}>
                       <td><b>{studentDisplayName(st)}</b></td>
-                      <td className="num">{score.score}/280</td>
+                      <td className="num">{score.score}/{testMax(reference)}</td>
                       <td className="num">{score.pct} %</td>
                       <td><Badge tone={b.cls}>{b.label}</Badge></td>
-                      <td className="num">{mastery.rub.filter((x) => x === true).length}/8</td>
+                      <td className="num">{mastery.rub.filter((x) => x === true).length}/{rubricsForTest(reference).length}</td>
                       <td><Badge tone={status}>{STATUS_LABEL[status]}</Badge></td>
                     </tr>
                   )
