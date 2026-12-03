@@ -98,7 +98,7 @@ export default function SchoolsView() {
     return <div className="card"><div className="empty">Cette section est réservée aux administrateurs.</div></div>
   }
 
-  const canManage = canManageSchools(session.role)
+  const canManage = canManageSchools(session)
   const schools = visibleSchools(db, session)
   const districtOptions = Array.from(new Set(schools.map((s) => s.district ?? s.zone).filter(Boolean)))
 

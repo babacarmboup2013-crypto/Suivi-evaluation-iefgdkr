@@ -1,4 +1,4 @@
-import { DISTRICTS } from './constants'
+import { DISTRICTS, NAV } from './constants'
 
 // Rôles et périmètres ------------------------------------------------------
 export const ROLE_OPTIONS = {
@@ -17,6 +17,17 @@ export const isSchoolRole = (role) => SCHOOL_ROLES.includes(role)
 export const isGlobalRole = (role) => GLOBAL_ROLES.includes(role)
 export const isCellRole = (role) => CELL_ROLES.includes(role)
 
+// Un administrateur à accès restreint ne voit que les rubriques de pilotage
+// (tableau de bord, synthèses, écoles, supervision), sans gestion ni export.
+export const isRestrictedAdmin = (session) => Boolean(session?.restricted)
+  && (session?.role === 'admin' || session?.role === 'principal')
+
+export function navForSession(session) {
+  if (!session) return []
+  if (isRestrictedAdmin(session)) return NAV.adminRestricted || NAV.admin || []
+  return NAV[session.role] || []
+}
+
 // Rôles qu'un gestionnaire de comptes peut attribuer.
 export function creatableRoles(role) {
   if (role === 'super') return ['principal', 'admin', 'director', 'operator', 'cell']
@@ -24,8 +35,13 @@ export function creatableRoles(role) {
   return []
 }
 
-export const canManageUsers = (role) => role === 'super' || role === 'principal'
-export const canManageSchools = (role) => role === 'super' || role === 'principal'
+const roleOf = (who) => (typeof who === 'string' ? who : who?.role)
+
+export const canManageUsers = (who) => !isRestrictedAdmin(who)
+  && (roleOf(who) === 'super' || roleOf(who) === 'principal')
+export const canManageSchools = (who) => !isRestrictedAdmin(who)
+  && (roleOf(who) === 'super' || roleOf(who) === 'principal')
+export const canManageCells = canManageSchools
 
 // Périmètre ----------------------------------------------------------------
 export function userDistricts(user) {
@@ -65,6 +81,7 @@ export function normalizeUser(user) {
     role,
     phone: user.phone || '',
     genre: user.genre === 'F' ? 'F' : 'M',
+    restricted: (role === 'admin' || role === 'principal') && Boolean(user.restricted),
     schoolId: scoped ? userSchoolId(user) : null,
     cellId: isCell ? userCellId(user) : null,
     districts: role === 'admin' || role === 'principal' ? userDistricts(user) : [],
@@ -80,6 +97,7 @@ export function sessionFromUser(user) {
     name: u.name || '',
     phone: u.phone || '',
     genre: u.genre === 'F' ? 'F' : 'M',
+    restricted: Boolean(u.restricted),
     schoolId: u.schoolId || null,
     cellId: u.cellId || null,
     districts: u.districts || [],

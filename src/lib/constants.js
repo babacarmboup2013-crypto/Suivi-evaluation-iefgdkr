@@ -120,7 +120,22 @@ export const PV_STATUS = {
   validated: { label: 'Validé', cls: 'ok' },
 }
 
+const ADMIN_NAV = [
+  ['dashboard', '🧭', 'Tableau de bord'],
+  ['global', '📊', 'Synthèse globale'],
+  ['schools', '🏫', 'Écoles'],
+  ['supervision', '✅', 'Supervision des saisies'],
+  ['synthesis', '🏫', 'Synthèse par école'],
+  ['cells', '📋', 'Cellules CAP'],
+  ['exports', '⇄', 'Exports & fusion'],
+  ['factures', '📄', 'Fiches PDF'],
+]
+
+// Les cinq rubriques autorisées pour un administrateur à accès restreint.
+const ADMIN_RESTRICTED_NAV = ADMIN_NAV.slice(0, 5)
+
 export const NAV = {
+  adminRestricted: ADMIN_RESTRICTED_NAV,
   super: [
     ['dashboard', '🧭', 'Tableau de bord'],
     ['global', '📊', 'Synthèse globale'],
@@ -144,16 +159,7 @@ export const NAV = {
     ['exports', '⇄', 'Exports & fusion'],
     ['factures', '📄', 'Fiches PDF'],
   ],
-  admin: [
-    ['dashboard', '🧭', 'Tableau de bord'],
-    ['global', '📊', 'Synthèse globale'],
-    ['schools', '🏫', 'Écoles'],
-    ['supervision', '✅', 'Supervision des saisies'],
-    ['synthesis', '🏫', 'Synthèse par école'],
-    ['cells', '📋', 'Cellules CAP'],
-    ['exports', '⇄', 'Exports & fusion'],
-    ['factures', '📄', 'Fiches PDF'],
-  ],
+  admin: ADMIN_NAV,
   director: [
     ['dashboard', '🧭', 'Tableau de bord'],
     ['students', '🧾', 'Mes élèves'],

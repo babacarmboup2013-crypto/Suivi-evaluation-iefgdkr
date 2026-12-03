@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { DB_KEY, NAV } from '../lib/constants'
+import { DB_KEY } from '../lib/constants'
+import { navForSession } from '../lib/access'
 import { defaultDB, loadDB, loadSession, persistDB, persistSession } from '../lib/db'
 import { deepClone } from '../lib/utils'
 import { isRemoteEnabled } from '../lib/supabase'
@@ -8,7 +9,7 @@ import { deleteRemoteState, fetchRemoteState, initialSync, mergeStates, pushRemo
 
 const AppContext = createContext(null)
 
-const firstView = (session) => (session ? (NAV[session.role]?.[0]?.[0] ?? null) : null)
+const firstView = (session) => navForSession(session)[0]?.[0] ?? null
 
 export function AppProvider({ children }) {
   const [db, setDB] = useState(loadDB)

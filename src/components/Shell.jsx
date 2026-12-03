@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Modal } from './ui'
-import { NAV, ROLE_LABEL } from '../lib/constants'
+import { ROLE_LABEL } from '../lib/constants'
+import { navForSession } from '../lib/access'
 import { hashPassword, verifyPassword } from '../lib/crypto'
 import { schoolById } from '../lib/compute'
 import DashboardView from '../views/DashboardView'
@@ -58,9 +59,12 @@ export default function Shell() {
   const [pwOpen, setPwOpen] = useState(false)
   const [pw, setPw] = useState({ old: '', next: '', confirm: '' })
 
-  const links = NAV[session.role] || []
+  const links = navForSession(session)
   const current = links.find((item) => item[0] === view) || links[0]
-  const View = VIEWS[view] || VIEWS[current?.[0]] || (() => null)
+  // Une rubrique masquée ne peut pas être ouverte, même si l'état interne
+  // contenait encore cette vue (changement de droits ou navigation directe).
+  const activeView = links.some(([id]) => id === view) ? view : current?.[0]
+  const View = VIEWS[activeView] || (() => null)
   const schoolName = session.schoolId ? schoolById(db, session.schoolId)?.name || '' : ''
   const scopeText = schoolName || (session.role === 'admin'
     ? (session.districts?.length ? session.districts.join(' · ') : 'Tous les districts')
@@ -104,14 +108,14 @@ export default function Shell() {
           </span>
           <div className="sidebar-user-info">
             <b>{displayName}</b>
-            <small>{ROLE_LABEL[session.role]}</small>
+            <small>{ROLE_LABEL[session.role]}{session.restricted ? ' · accès restreint' : ''}</small>
             {scopeText && <small className="sidebar-user-scope">{scopeText}</small>}
           </div>
         </div>
 
         <div className="nav-label">Espace de travail</div>
         {links.map(([id, icon, label]) => (
-          <button key={id} title={label} className={`nav-btn ${view === id ? 'active' : ''}`} onClick={() => { setUI((u) => ({ ...u, supSchool: null })); setView(id) }}>
+          <button key={id} title={label} className={`nav-btn ${activeView === id ? 'active' : ''}`} onClick={() => { setUI((u) => ({ ...u, supSchool: null })); setView(id) }}>
             <span className="nav-icon"><i className={`bx ${ICONS[id] || 'bx-circle'}`} /></span>{label}
           </button>
         ))}

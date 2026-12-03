@@ -10,7 +10,7 @@ import {
   parseRole, userCellId, userDistricts,
 } from '../lib/access'
 
-const blank = { name: '', email: '', phone: '', genre: 'M', password: '', role: 'operator', schoolId: '', cellId: '', districts: [] }
+const blank = { name: '', email: '', phone: '', genre: 'M', password: '', role: 'operator', schoolId: '', cellId: '', districts: [], restricted: false }
 
 const roleTone = (role) => {
   if (role === 'principal') return 'ok'
@@ -62,12 +62,13 @@ export default function UsersView() {
 
   const allowed = creatableRoles(session.role)
 
-  if (!canManageUsers(session.role)) {
+  if (!canManageUsers(session)) {
     return <div className="card"><div className="empty">Cette section est réservée aux administrateurs principaux.</div></div>
   }
 
   const wantsSchool = form.role === 'director' || form.role === 'operator'
   const wantsCell = form.role === 'cell'
+  const wantsRestricted = form.role === 'principal' || form.role === 'admin'
 
   const payloadFor = (f) => {
     const schoolId = (f.role === 'director' || f.role === 'operator') ? f.schoolId : null
@@ -87,6 +88,7 @@ export default function UsersView() {
       cellId,
       districts,
       scope,
+      restricted: (f.role === 'principal' || f.role === 'admin') && Boolean(f.restricted),
     }
   }
 
@@ -135,6 +137,7 @@ export default function UsersView() {
       schoolId: u.schoolId || '',
       cellId: u.cellId || userCellId(u) || '',
       districts: u.districts || [],
+      restricted: Boolean(u.restricted),
     })
     setModal({ kind: 'edit', id: user.id })
   }
@@ -146,6 +149,9 @@ export default function UsersView() {
     if (!validate(form, editingId, normalizeUser(current).role)) return false
     if (editingId === session.userId && form.role !== current.role) {
       toast('Vous ne pouvez pas modifier votre propre rôle', 'err'); return false
+    }
+    if (editingId === session.userId && Boolean(form.restricted) !== Boolean(session.restricted)) {
+      toast('Vous ne pouvez pas modifier votre propre accès restreint', 'err'); return false
     }
     const hashed = form.password ? await hashPassword(form.password) : null
     updateDB((d) => {
@@ -166,11 +172,12 @@ export default function UsersView() {
 
   const scopeLabel = (user) => {
     const u = normalizeUser(user)
-    if (u.role === 'principal') return 'Tous les districts'
+    const suffix = u.restricted ? ' · accès restreint' : ''
+    if (u.role === 'principal') return `Tous les districts${suffix}`
     if (u.role === 'admin') {
       const districts = userDistricts(u)
-      if (!districts.length || districts.length === DISTRICTS.length) return 'Tous les districts'
-      return districts.join(' · ')
+      if (!districts.length || districts.length === DISTRICTS.length) return `Tous les districts${suffix}`
+      return districts.join(' · ') + suffix
     }
     if (u.role === 'director' || u.role === 'operator') {
       return schoolById(db, u.schoolId)?.name || 'École non définie'
@@ -196,14 +203,14 @@ export default function UsersView() {
 
   const exportCSV = () => {
     downloadFile('utilisateurs.csv', toCSV([
-      ['Nom', 'Email', 'Telephone', 'Genre', 'Role', 'Ecole', 'Districts', 'Identifiant'],
+      ['Nom', 'Email', 'Telephone', 'Genre', 'Role', 'Ecole', 'Districts', 'Acces restreint', 'Identifiant'],
       ...db.users.map((user) => {
         const u = normalizeUser(user)
         const cell = u.cellId ? (db.cells || []).find((c) => c.id === u.cellId) : null
         return [
           u.name || '', u.email || '', u.phone || '', u.genre === 'F' ? 'F' : 'M', ROLE_LABEL[u.role] || u.role,
           u.schoolId ? schoolById(db, u.schoolId)?.name || '' : (cell ? cell.name : ''),
-          userDistricts(u).join('|'), u.id,
+          userDistricts(u).join('|'), u.restricted ? 'Oui' : '', u.id,
         ]
       }),
     ]), 'text/csv;charset=utf-8')
@@ -211,10 +218,11 @@ export default function UsersView() {
 
   const templateCSV = () => {
     downloadFile('modele_import_utilisateurs.csv', toCSV([
-      ['Nom', 'Email', 'Telephone', 'Genre', 'Role', 'Ecole', 'Districts', 'MotDePasse'],
-      ['Awa FALL', 'awa.fall@education.sn', '77 123 45 67', 'F', 'Directeur d’école', 'EE LIBERTE 1', '', 'admin2026'],
-      ['Moussa BA', 'moussa.ba@education.sn', '76 234 56 78', 'M', 'Administrateur', '', 'HLM|HANN BEL AIR', 'admin2026'],
-      ['Ndiaye SOW', 'ndiaye.sow@education.sn', '70 345 67 89', 'F', 'Opérateur de saisie', 'EE LIBERTE 6A', '', 'admin2026'],
+      ['Nom', 'Email', 'Telephone', 'Genre', 'Role', 'Ecole', 'Districts', 'MotDePasse', 'AccesRestreint'],
+      ['Awa FALL', 'awa.fall@education.sn', '77 123 45 67', 'F', 'Directeur d’école', 'EE LIBERTE 1', '', 'admin2026', ''],
+      ['Moussa BA', 'moussa.ba@education.sn', '76 234 56 78', 'M', 'Administrateur', '', 'HLM|HANN BEL AIR', 'admin2026', ''],
+      ['Ndiaye SOW', 'ndiaye.sow@education.sn', '70 345 67 89', 'F', 'Opérateur de saisie', 'EE LIBERTE 6A', '', 'admin2026', ''],
+      ['Fatou DIALLO', 'fatou.diallo@education.sn', '78 111 22 33', 'F', 'Administrateur principal', '', '', 'admin2026', 'Oui'],
     ]), 'text/csv;charset=utf-8')
   }
 
@@ -243,6 +251,7 @@ export default function UsersView() {
     const hasHeader = /^(nom|name)$/i.test(first[0] || '') || /email/i.test(first[1] || '')
     const header = hasHeader ? first.map((h) => String(h || '').trim().toLowerCase()) : []
     const hasGenre = header.includes('genre') || header.includes('sexe')
+    const hasRestricted = header.some((h) => ['acces restreint', 'accesrestreint', 'restricted'].includes(h))
     const rows = lines.slice(hasHeader ? 1 : 0)
     const known = new Set(db.users.map((u) => (u.email || u.username || '').toLowerCase()))
     const created = []
@@ -252,9 +261,9 @@ export default function UsersView() {
       const lineNo = i + (hasHeader ? 2 : 1)
       const p = splitLine(rows[i])
       if (!p.some(Boolean)) continue
-      const [name, email, phone, genreRaw, roleRaw, schoolRaw, districtsRaw, password] = hasGenre
+      const [name, email, phone, genreRaw, roleRaw, schoolRaw, districtsRaw, password, restrictedRaw] = hasGenre
         ? p
-        : [p[0], p[1], p[2], 'M', p[3], p[4], p[5], p[6]]
+        : [p[0], p[1], p[2], 'M', p[3], p[4], p[5], p[6], p[7]]
       const mail = String(email || '').trim().toLowerCase()
       const role = parseRole(roleRaw)
       const genre = String(genreRaw || '').trim().toUpperCase() === 'F' ? 'F' : 'M'
@@ -282,6 +291,8 @@ export default function UsersView() {
         ? (districts.length === DISTRICTS.length ? 'all' : districts.map((d) => `district:${d}`).join('|'))
         : (schoolId || 'all')
       const pass = String(password || '').trim() || 'admin2026'
+      const restrictedFlag = ['1', 'oui', 'yes', 'true', 'vrai']
+        .includes(String(restrictedRaw || '').trim().toLowerCase())
       created.push({
         id: uid(),
         name: String(name).trim(),
@@ -292,6 +303,7 @@ export default function UsersView() {
         schoolId,
         districts,
         scope,
+        restricted: (role === 'principal' || role === 'admin') && restrictedFlag,
         password: await hashPassword(pass),
       })
       known.add(mail)
@@ -313,7 +325,8 @@ export default function UsersView() {
       <h1>Utilisateurs</h1>
       <p className="sub">
         Un directeur et son opérateur gèrent une seule école. Un administrateur pilote les districts
-        cochés. L’administrateur principal voit tous les districts.
+        cochés. L’administrateur principal voit tous les districts. Cochez « Accès restreint » pour
+        ne lui laisser que le tableau de bord, les synthèses, les écoles et la supervision, en lecture seule.
       </p>
 
       <Card
@@ -339,10 +352,20 @@ export default function UsersView() {
           <label className="field"><span>Mot de passe</span><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Mot de passe initial" /></label>
           <label className="field">
             <span>Rôle</span>
-            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, schoolId: '', cellId: '', districts: [] })}>
+            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, schoolId: '', cellId: '', districts: [], restricted: false })}>
               {allowed.map((role) => <option key={role} value={role}>{ROLE_OPTIONS[role]}</option>)}
             </select>
           </label>
+          {wantsRestricted && (
+            <label className="check-line" style={{ gridColumn: 'span 2' }}>
+              <input
+                type="checkbox"
+                checked={Boolean(form.restricted)}
+                onChange={(e) => setForm({ ...form, restricted: e.target.checked })}
+              />
+              <span>Accès restreint : tableau de bord, synthèses, écoles et supervision uniquement (lecture seule)</span>
+            </label>
+          )}
           {wantsSchool ? (
             <label className="field"><span>École rattachée</span>
               <SchoolSelect schools={db.schools} value={form.schoolId} onChange={(v) => setForm({ ...form, schoolId: v })} />
@@ -429,10 +452,20 @@ export default function UsersView() {
           </div>
           <label className="field"><span>Mot de passe (laisser vide pour conserver)</span><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Inchangé si vide" /></label>
           <label className="field"><span>Rôle</span>
-            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, schoolId: '', cellId: '', districts: [] })}>
+            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, schoolId: '', cellId: '', districts: [], restricted: false })}>
               {editRoles.map((role) => <option key={role} value={role}>{ROLE_OPTIONS[role]}</option>)}
             </select>
           </label>
+          {wantsRestricted && (
+            <label className="check-line">
+              <input
+                type="checkbox"
+                checked={Boolean(form.restricted)}
+                onChange={(e) => setForm({ ...form, restricted: e.target.checked })}
+              />
+              <span>Accès restreint : tableau de bord, synthèses, écoles et supervision uniquement (lecture seule)</span>
+            </label>
+          )}
           {wantsSchool ? (
             <label className="field"><span>École rattachée</span>
               <SchoolSelect schools={db.schools} value={form.schoolId} onChange={(v) => setForm({ ...form, schoolId: v })} />
