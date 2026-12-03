@@ -78,26 +78,26 @@ button { cursor: pointer; }
 }
 .brand small { display: block; color: var(--mut); font-size: 11px; line-height: 1.25; margin-top: 1px; }
 .sidebar-user {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 16px 8px; margin: 2px 0 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 20px 10px; margin: 2px 0 6px;
   border-bottom: 1px solid rgba(255,255,255,.08);
   text-align: center;
 }
 .sidebar-user .avatar {
-  width: 48px; height: 48px; border-radius: 12px;
+  width: 64px; height: 64px; border-radius: 14px;
   background: linear-gradient(135deg, #fcd34d, #f59e0b);
   color: #fff; display: grid; place-items: center;
   font-weight: 700; font-size: 15px; flex: none; overflow: hidden;
 }
 .sidebar-user .avatar i { font-size: 26px; line-height: 1; }
 .sidebar-user .avatar img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
-.sidebar-user-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; align-items: center; }
+.sidebar-user-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; align-items: center; }
 .sidebar-user-info b {
-  font-size: 13px; font-weight: 700; color: #fff; line-height: 1.3;
+  font-size: 14px; font-weight: 700; color: #fff; line-height: 1.3;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .sidebar-user-info small {
-  font-size: 11px; color: rgba(255,255,255,.65); line-height: 1.3;
+  font-size: 11.5px; color: rgba(255,255,255,.72); line-height: 1.35;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .sidebar-user-info .sidebar-user-scope { color: rgba(255,255,255,.45); font-size: 10.5px; }
@@ -886,7 +886,7 @@ tbody tr:hover { background: var(--soft); }
   border-radius: 8px; font-size: 11px;
 }
 #app .sidebar-user .avatar {
-  width: 48px; height: 48px; border-radius: 12px;
+  width: 64px; height: 64px; border-radius: 14px;
   background: linear-gradient(135deg, #fcd34d, #f59e0b);
   color: #fff; font-size: 15px; overflow: hidden;
 }
