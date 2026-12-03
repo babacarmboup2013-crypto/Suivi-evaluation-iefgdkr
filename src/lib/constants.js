@@ -99,16 +99,35 @@ export const NAV = {
     ['dashboard', '🧭', 'Tableau de bord'],
     ['global', '📊', 'Synthèse globale'],
     ['schools', '🏫', 'Écoles'],
+    ['supervision', '✅', 'Supervision des saisies'],
+    ['synthesis', '🏫', 'Synthèse par école'],
     ['users', '👥', 'Utilisateurs'],
     ['exports', '⇄', 'Exports & fusion'],
     ['settings', '⚙️', 'Paramètres'],
   ],
+  principal: [
+    ['dashboard', '🧭', 'Tableau de bord'],
+    ['global', '📊', 'Synthèse globale'],
+    ['schools', '🏫', 'Écoles'],
+    ['supervision', '✅', 'Supervision des saisies'],
+    ['synthesis', '🏫', 'Synthèse par école'],
+    ['users', '👥', 'Utilisateurs'],
+    ['exports', '⇄', 'Exports & fusion'],
+  ],
   admin: [
     ['dashboard', '🧭', 'Tableau de bord'],
     ['global', '📊', 'Synthèse globale'],
+    ['schools', '🏫', 'Écoles'],
     ['supervision', '✅', 'Supervision des saisies'],
     ['synthesis', '🏫', 'Synthèse par école'],
     ['exports', '⇄', 'Exports & fusion'],
+  ],
+  director: [
+    ['dashboard', '🧭', 'Tableau de bord'],
+    ['students', '🧾', 'Mes élèves'],
+    ['grades', '✍️', 'Saisie des notes'],
+    ['mysynthesis', '📈', 'Ma synthèse'],
+    ['supervision', '✅', 'Suivi de mon école'],
   ],
   operator: [
     ['students', '🧾', 'Mes élèves'],
@@ -119,6 +138,8 @@ export const NAV = {
 
 export const ROLE_LABEL = {
   super: 'Super Administrateur',
+  principal: 'Administrateur principal',
   admin: 'Administrateur',
+  director: 'Directeur d’école',
   operator: 'Opérateur de saisie',
 }

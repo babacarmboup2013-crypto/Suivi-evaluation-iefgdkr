@@ -1,83 +1,146 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
-import { Card, Modal } from '../components/ui'
+import { Card, FileButton, Modal } from '../components/ui'
 import { DISTRICTS, ROLE_LABEL } from '../lib/constants'
-import { uid } from '../lib/utils'
+import { downloadFile, toCSV, uid } from '../lib/utils'
 import { hashPassword } from '../lib/crypto'
 import { schoolById } from '../lib/compute'
+import {
+  ROLE_OPTIONS, canManageUsers, creatableRoles, isPhone, normalizeUser, parseDistricts,
+  parseRole, userDistricts,
+} from '../lib/access'
+
+const blank = { name: '', email: '', phone: '', password: '', role: 'operator', schoolId: '', districts: [] }
+
+const roleTone = (role) => {
+  if (role === 'principal') return 'ok'
+  if (role === 'admin') return 'info'
+  if (role === 'director') return 'warn'
+  return ''
+}
+
+function DistrictChecks({ value, onChange }) {
+  const list = Array.isArray(value) ? value : []
+  return (
+    <div className="check-field">
+      <div className="check-grid">
+        {DISTRICTS.map((d) => (
+          <label key={d} className="check-line">
+            <input
+              type="checkbox"
+              checked={list.includes(d)}
+              onChange={(e) => onChange(e.target.checked ? [...list, d] : list.filter((x) => x !== d))}
+            />
+            <span>{d}</span>
+          </label>
+        ))}
+      </div>
+      <div className="row" style={{ marginTop: 6 }}>
+        <button type="button" className="btn sm" onClick={() => onChange(DISTRICTS.slice())}>Tous les districts</button>
+        <button type="button" className="btn sm" onClick={() => onChange([])}>Aucun</button>
+      </div>
+    </div>
+  )
+}
+
+function SchoolSelect({ schools, value, onChange }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">— Choisir une école —</option>
+      {schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+    </select>
+  )
+}
 
 export default function UsersView() {
-  const { db, updateDB, toast } = useApp()
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'operator', scope: '' })
+  const { db, session, updateDB, toast } = useApp()
+  const [form, setForm] = useState(blank)
   const [modal, setModal] = useState(null)
   const [q, setQ] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
 
-  const scopeSelect = (role, value, onChange) => (
-    <select value={value} onChange={(e) => onChange(e.target.value)}>
-      {role === 'operator' ? (
-        <>
-          <option value="">— Choisir une école —</option>
-          {db.schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </>
-      ) : (
-        <>
-          <option value="">— Choisir un district —</option>
-          {DISTRICTS.map((d) => <option key={d} value={`district:${d}`}>District : {d}</option>)}
-        </>
-      )}
-    </select>
-  )
+  const allowed = creatableRoles(session.role)
+
+  if (!canManageUsers(session.role)) {
+    return <div className="card"><div className="empty">Cette section est réservée aux administrateurs principaux.</div></div>
+  }
+
+  const wantsSchool = form.role === 'director' || form.role === 'operator'
+
+  const payloadFor = (f) => {
+    const schoolId = (f.role === 'director' || f.role === 'operator') ? f.schoolId : null
+    const districts = f.role === 'admin' ? DISTRICTS.filter((d) => f.districts.includes(d)) : []
+    const scope = f.role === 'admin'
+      ? (districts.length === DISTRICTS.length ? 'all' : districts.map((d) => `district:${d}`).join('|'))
+      : (schoolId || 'all')
+    return {
+      name: f.name.trim() || f.email.trim().toLowerCase(),
+      email: f.email.trim().toLowerCase(),
+      phone: f.phone.trim(),
+      role: f.role,
+      schoolId,
+      districts,
+      scope,
+    }
+  }
+
+  const validate = (f, editingId, currentRole) => {
+    const mail = f.email.trim().toLowerCase()
+    if (!mail) { toast('Email obligatoire', 'err'); return false }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { toast('Adresse email invalide', 'err'); return false }
+    if (!isPhone(f.phone)) { toast('Numéro de téléphone invalide (9 à 15 chiffres)', 'err'); return false }
+    if (!editingId && !f.password) { toast('Mot de passe obligatoire', 'err'); return false }
+    if (!allowed.includes(f.role) && !(editingId && f.role === currentRole)) {
+      toast('Rôle non autorisé', 'err'); return false
+    }
+    if (db.users.some((u) => u.id !== editingId && (u.email || u.username || '').toLowerCase() === mail)) {
+      toast('Email déjà utilisé', 'err'); return false
+    }
+    const school = f.role === 'director' || f.role === 'operator'
+    if (school && !db.schools.some((s) => s.id === f.schoolId)) {
+      toast('Sélectionnez l’école rattachée', 'err'); return false
+    }
+    if (f.role === 'admin' && !f.districts.length) {
+      toast('Sélectionnez au moins un district', 'err'); return false
+    }
+    return true
+  }
 
   const add = async () => {
-    const { name, email, password, role, scope } = form
-    const mail = email.trim().toLowerCase()
-    if (!mail || !password) { toast('Email et mot de passe obligatoires', 'err'); return }
-    if (db.users.some((u) => (u.email || u.username || '').toLowerCase() === mail)) { toast('Email déjà utilisé', 'err'); return }
-    if (role === 'operator' && !db.schools.some((s) => s.id === scope)) { toast('Sélectionnez une école', 'err'); return }
-    if (role === 'admin' && !scope) { toast('Sélectionnez un district', 'err'); return }
-    const hashed = await hashPassword(password)
-    updateDB((d) => d.users.push({
-      id: uid(),
-      name: name.trim() || mail,
-      email: mail,
-      password: hashed,
-      role,
-      schoolId: role === 'operator' ? scope : null,
-      scope: role === 'operator' ? scope : scope,
-    }))
-    setForm({ name: '', email: '', password: '', role: 'operator', scope: '' })
+    if (!validate(form, null)) return
+    const hashed = await hashPassword(form.password)
+    updateDB((d) => d.users.push({ id: uid(), password: hashed, ...payloadFor(form) }))
+    setForm(blank)
     toast('Accès créé', 'ok')
   }
 
   const openEdit = (user) => {
+    const u = normalizeUser(user)
     setForm({
-      name: user.name,
-      email: user.email || user.username || '',
+      name: u.name || '',
+      email: u.email || u.username || '',
+      phone: u.phone || '',
       password: '',
-      role: user.role,
-      scope: user.role === 'operator' ? (user.schoolId || '') : (user.scope || ''),
+      role: u.role,
+      schoolId: u.schoolId || '',
+      districts: u.districts || [],
     })
     setModal({ kind: 'edit', id: user.id })
   }
 
   const saveEdit = async () => {
-    const { name, email, password, role, scope } = form
-    const mail = email.trim().toLowerCase()
-    if (!mail) { toast('Email obligatoire', 'err'); return false }
-    if (role === 'operator' && !db.schools.some((s) => s.id === scope)) { toast('Sélectionnez une école', 'err'); return false }
-    if (role === 'admin' && !scope) { toast('Sélectionnez un district', 'err'); return false }
-    const hashed = password ? await hashPassword(password) : null
+    const editingId = modal.id
+    const current = db.users.find((x) => x.id === editingId)
+    if (!current) return false
+    if (!validate(form, editingId, normalizeUser(current).role)) return false
+    if (editingId === session.userId && form.role !== current.role) {
+      toast('Vous ne pouvez pas modifier votre propre rôle', 'err'); return false
+    }
+    const hashed = form.password ? await hashPassword(form.password) : null
     updateDB((d) => {
-      const u = d.users.find((x) => x.id === modal.id)
+      const u = d.users.find((x) => x.id === editingId)
       if (!u) return
-      Object.assign(u, {
-        name: name.trim() || mail,
-        email: mail,
-        role,
-        schoolId: role === 'operator' ? scope : null,
-        scope: role === 'operator' ? scope : scope,
-      })
+      Object.assign(u, payloadFor(form))
       if (hashed) u.password = hashed
       delete u.username
     })
@@ -85,57 +148,202 @@ export default function UsersView() {
   }
 
   const remove = () => {
+    if (modal.id === session.userId) { toast('Vous ne pouvez pas supprimer votre propre compte', 'err'); return false }
     updateDB((d) => { d.users = d.users.filter((x) => x.id !== modal.id) })
     toast('Compte supprimé', 'ok')
   }
 
-  const scopeLabel = (u) => {
-    if (u.role === 'operator') return schoolById(db, u.schoolId)?.name || 'École introuvable'
-    if (!u.scope || u.scope === 'all') return 'Toutes les écoles'
-    if (u.scope.startsWith('district:')) return `District : ${u.scope.slice(9)}`; if (u.scope.startsWith('zone:')) return `District : ${u.scope.slice(5)}`
-    return schoolById(db, u.scope)?.name || u.scope
+  const scopeLabel = (user) => {
+    const u = normalizeUser(user)
+    if (u.role === 'principal') return 'Tous les districts'
+    if (u.role === 'admin') {
+      const districts = userDistricts(u)
+      if (!districts.length || districts.length === DISTRICTS.length) return 'Tous les districts'
+      return districts.join(' · ')
+    }
+    if (u.role === 'director' || u.role === 'operator') {
+      return schoolById(db, u.schoolId)?.name || 'École non définie'
+    }
+    return '—'
   }
+
+  const roleOf = (user) => normalizeUser(user).role
 
   const qn = q.trim().toLowerCase()
   const filtered = db.users.filter((u) => {
-    if (roleFilter && u.role !== roleFilter) return false
+    if (roleFilter && roleOf(u) !== roleFilter) return false
     if (qn) {
-      const hay = `${u.name || ''} ${u.email || u.username || ''} ${scopeLabel(u)}`.toLowerCase()
+      const hay = `${u.name || ''} ${u.email || u.username || ''} ${u.phone || ''} ${scopeLabel(u)}`.toLowerCase()
       if (!hay.includes(qn)) return false
     }
     return true
   })
 
+  const exportCSV = () => {
+    downloadFile('utilisateurs.csv', toCSV([
+      ['Nom', 'Email', 'Telephone', 'Role', 'Ecole', 'Districts', 'Identifiant'],
+      ...db.users.map((user) => {
+        const u = normalizeUser(user)
+        return [
+          u.name || '', u.email || '', u.phone || '', ROLE_LABEL[u.role] || u.role,
+          u.schoolId ? schoolById(db, u.schoolId)?.name || '' : '',
+          userDistricts(u).join('|'), u.id,
+        ]
+      }),
+    ]), 'text/csv;charset=utf-8')
+  }
+
+  const templateCSV = () => {
+    downloadFile('modele_import_utilisateurs.csv', toCSV([
+      ['Nom', 'Email', 'Telephone', 'Role', 'Ecole', 'Districts', 'MotDePasse'],
+      ['Awa FALL', 'awa.fall@education.sn', '77 123 45 67', 'Directeur d’école', 'EE LIBERTE 1', '', 'admin2026'],
+      ['Moussa BA', 'moussa.ba@education.sn', '76 234 56 78', 'Administrateur', '', 'HLM|HANN BEL AIR', 'admin2026'],
+      ['Ndiaye SOW', 'ndiaye.sow@education.sn', '70 345 67 89', 'Opérateur de saisie', 'EE LIBERTE 6A', '', 'admin2026'],
+    ]), 'text/csv;charset=utf-8')
+  }
+
+  const splitLine = (line) => {
+    const delimiter = line.includes(';') ? ';' : (line.includes('\t') ? '\t' : ',')
+    const out = []
+    let current = ''
+    let quoted = false
+    for (let i = 0; i < line.length; i += 1) {
+      const c = line[i]
+      if (c === '"') {
+        if (quoted && line[i + 1] === '"') { current += '"'; i += 1 }
+        else quoted = !quoted
+      } else if (c === delimiter && !quoted) {
+        out.push(current.trim()); current = ''
+      } else current += c
+    }
+    out.push(current.trim())
+    return out
+  }
+
+  const importCSV = async (text) => {
+    const lines = String(text).replace(/^\ufeff/, '').split(/\r?\n/).filter((l) => l.trim())
+    if (!lines.length) { toast('Fichier vide', 'err'); return }
+    const first = splitLine(lines[0])
+    const hasHeader = /^(nom|name)$/i.test(first[0] || '') || /email/i.test(first[1] || '')
+    const rows = lines.slice(hasHeader ? 1 : 0)
+    const known = new Set(db.users.map((u) => (u.email || u.username || '').toLowerCase()))
+    const created = []
+    const errors = []
+
+    for (let i = 0; i < rows.length; i += 1) {
+      const lineNo = i + (hasHeader ? 2 : 1)
+      const p = splitLine(rows[i])
+      if (!p.some(Boolean)) continue
+      const [name, email, phone, roleRaw, schoolRaw, districtsRaw, password] = p
+      const mail = String(email || '').trim().toLowerCase()
+      const role = parseRole(roleRaw)
+      if (!String(name || '').trim()) { errors.push(`ligne ${lineNo} : nom manquant`); continue }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { errors.push(`ligne ${lineNo} : email invalide`); continue }
+      if (known.has(mail)) { errors.push(`ligne ${lineNo} : email déjà utilisé`); continue }
+      if (!isPhone(phone)) { errors.push(`ligne ${lineNo} : téléphone invalide`); continue }
+      if (!role || !allowed.includes(role)) { errors.push(`ligne ${lineNo} : rôle inconnu ou non autorisé`); continue }
+
+      let schoolId = null
+      if (role === 'director' || role === 'operator') {
+        const wanted = String(schoolRaw || '').trim().toLowerCase()
+        const found = db.schools.find((s) => s.id === String(schoolRaw || '').trim() || s.name.trim().toLowerCase() === wanted)
+        if (!found) { errors.push(`ligne ${lineNo} : école introuvable`); continue }
+        schoolId = found.id
+      }
+
+      let districts = []
+      if (role === 'admin') {
+        districts = parseDistricts(districtsRaw)
+        if (!districts.length) { errors.push(`ligne ${lineNo} : districts manquants`); continue }
+      }
+
+      const scope = role === 'admin'
+        ? (districts.length === DISTRICTS.length ? 'all' : districts.map((d) => `district:${d}`).join('|'))
+        : (schoolId || 'all')
+      const pass = String(password || '').trim() || 'admin2026'
+      created.push({
+        id: uid(),
+        name: String(name).trim(),
+        email: mail,
+        phone: String(phone).trim(),
+        role,
+        schoolId,
+        districts,
+        scope,
+        password: await hashPassword(pass),
+      })
+      known.add(mail)
+    }
+
+    if (created.length) updateDB((d) => d.users.push(...created))
+    if (created.length) toast(`${created.length} compte(s) importé(s) — mot de passe « admin2026 » si la colonne est vide`, 'ok')
+    if (errors.length) toast(`${errors.length} ligne(s) ignorée(s) : ${errors.slice(0, 2).join(' • ')}`, 'err')
+    if (!created.length && !errors.length) toast('Aucun compte à importer', 'warn')
+  }
+
+  const target = modal?.kind === 'edit' ? db.users.find((u) => u.id === modal.id) : null
+  const editRoles = target
+    ? Array.from(new Set([...allowed, normalizeUser(target).role])).filter((r) => r !== 'super' && ROLE_OPTIONS[r])
+    : allowed
+
   return (
     <>
       <h1>Utilisateurs</h1>
-      <p className="sub">Accès par rôles : administrateurs (supervision) et opérateurs (une école chacun).</p>
+      <p className="sub">
+        Un directeur et son opérateur gèrent une seule école. Un administrateur pilote les districts
+        cochés. L’administrateur principal voit tous les districts.
+      </p>
 
-      <Card title="Créer un accès">
+      <Card
+        title="Créer un accès"
+        actions={
+          <>
+            <button className="btn" onClick={templateCSV}>⬇ Modèle CSV</button>
+            <FileButton label="⬆ Importer des comptes" accept=".csv,text/csv" onFile={importCSV} />
+          </>
+        }
+      >
         <div className="grid-4 form-row">
-          <label className="field"><span>Nom complet</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-          <label className="field"><span>Email</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
-          <label className="field"><span>Mot de passe</span><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
+          <label className="field"><span>Nom complet</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Prénom et nom" /></label>
+          <label className="field"><span>Email professionnel</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="prenom.nom@education.sn" /></label>
+          <label className="field"><span>Téléphone</span><input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="77 123 45 67" /></label>
+          <label className="field"><span>Mot de passe</span><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Mot de passe initial" /></label>
           <label className="field">
             <span>Rôle</span>
-            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, scope: '' })}>
-              <option value="operator">Opérateur de saisie</option>
-              <option value="admin">Administrateur</option>
+            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, schoolId: '', districts: [] })}>
+              {allowed.map((role) => <option key={role} value={role}>{ROLE_OPTIONS[role]}</option>)}
             </select>
           </label>
-          <label className="field"><span>{form.role === 'operator' ? 'École rattachée' : 'District géré'}</span>{scopeSelect(form.role, form.scope, (v) => setForm({ ...form, scope: v }))}</label>
+          {wantsSchool ? (
+            <label className="field"><span>École rattachée</span>
+              <SchoolSelect schools={db.schools} value={form.schoolId} onChange={(v) => setForm({ ...form, schoolId: v })} />
+            </label>
+          ) : (
+            <div className="field" style={{ gridColumn: 'span 2' }}>
+              <span>Districts pilotés</span>
+              <DistrictChecks value={form.districts} onChange={(v) => setForm({ ...form, districts: v })} />
+            </div>
+          )}
           <label className="field"><span>&nbsp;</span><button className="btn primary" onClick={add}>+ Créer l’accès</button></label>
         </div>
+        <p className="mini">
+          Le numéro de téléphone est obligatoire : il sert à joindre le directeur, l’opérateur ou
+          l’administrateur. Pour un import, séparez plusieurs districts par <code>|</code>.
+        </p>
       </Card>
 
-      <Card title={`Comptes existants (${filtered.length}/${db.users.length})`}>
+      <Card
+        title={`Comptes existants (${filtered.length}/${db.users.length})`}
+        actions={<button className="btn" onClick={exportCSV}>⬇ Export CSV</button>}
+      >
         <div className="grid-4 form-row" style={{ marginBottom: 10 }}>
-          <label className="field"><span>Recherche</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, email, école, district..." /></label>
+          <label className="field"><span>Recherche</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, email, téléphone, école, district..." /></label>
           <label className="field"><span>Rôle</span>
             <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
               <option value="">Tous</option>
-              <option value="admin">Administrateur</option>
-              <option value="operator">Opérateur</option>
+              {Object.keys(ROLE_LABEL).filter((r) => r !== 'super').map((r) => (
+                <option key={r} value={r}>{ROLE_LABEL[r]}</option>
+              ))}
             </select>
           </label>
         </div>
@@ -144,32 +352,53 @@ export default function UsersView() {
             <table>
               <thead><tr><th>Utilisateur</th><th>Rôle</th><th>Périmètre</th><th /></tr></thead>
               <tbody>
-                {filtered.map((u) => (
-                  <tr key={u.id}>
-                    <td><b>{u.name || '—'}</b><br /><span className="mini">{u.email || u.username}</span></td>
-                    <td><span className={`badge ${u.role === 'admin' ? 'info' : 'warn'}`}>{ROLE_LABEL[u.role]}</span></td>
-                    <td>{scopeLabel(u)}</td>
-                    <td className="nowrap">
-                      <button className="btn sm" onClick={() => openEdit(u)}>✎</button>{' '}
-                      <button className="btn sm danger" onClick={() => setModal({ kind: 'delete', id: u.id })}>🗑</button>
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map((user) => {
+                  const role = roleOf(user)
+                  return (
+                    <tr key={user.id}>
+                      <td>
+                        <b>{user.name || '—'}</b>
+                        <br /><span className="mini">{user.email || user.username}</span>
+                        <br /><span className="mini">{user.phone || 'Téléphone non renseigné'}</span>
+                      </td>
+                      <td><span className={`badge ${roleTone(role)}`}>{ROLE_LABEL[role] || role}</span></td>
+                      <td>{scopeLabel(user)}</td>
+                      <td className="nowrap">
+                        <button className="btn sm" title="Modifier" onClick={() => openEdit(user)}>✎</button>{' '}
+                        <button className="btn sm danger" title="Supprimer" onClick={() => setModal({ kind: 'delete', id: user.id })}>🗑</button>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
         ) : <div className="empty">Aucun compte créé.</div>}
       </Card>
 
-      {modal?.kind === 'edit' && (
+      {modal?.kind === 'edit' && target && (
         <Modal title="Modifier l’accès" onClose={() => setModal(null)} onConfirm={saveEdit}>
-          <label className="field"><span>Nom</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <div className="grid-2">
+            <label className="field"><span>Nom</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+            <label className="field"><span>Téléphone</span><input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
+          </div>
           <label className="field"><span>Email</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
           <label className="field"><span>Mot de passe (laisser vide pour conserver)</span><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Inchangé si vide" /></label>
-          <label className="field"><span>Rôle</span><select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, scope: e.target.value === 'operator' ? '' : 'all' })}>
-            <option value="operator">Opérateur</option><option value="admin">Administrateur</option>
-          </select></label>
-          <label className="field"><span>{form.role === 'operator' ? 'École' : 'District géré'}</span>{scopeSelect(form.role, form.scope, (v) => setForm({ ...form, scope: v }))}</label>
+          <label className="field"><span>Rôle</span>
+            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, schoolId: '', districts: [] })}>
+              {editRoles.map((role) => <option key={role} value={role}>{ROLE_OPTIONS[role]}</option>)}
+            </select>
+          </label>
+          {wantsSchool ? (
+            <label className="field"><span>École rattachée</span>
+              <SchoolSelect schools={db.schools} value={form.schoolId} onChange={(v) => setForm({ ...form, schoolId: v })} />
+            </label>
+          ) : (
+            <div className="field">
+              <span>Districts pilotés</span>
+              <DistrictChecks value={form.districts} onChange={(v) => setForm({ ...form, districts: v })} />
+            </div>
+          )}
         </Modal>
       )}
       {modal?.kind === 'delete' && (

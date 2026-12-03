@@ -195,7 +195,7 @@ export default function DashboardView() {
             <span>District</span>
             <select value={district} onChange={(e) => setDistrict(e.target.value)}>
               <option value="">Tous les districts</option>
-              {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
+              {districtRows.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
             </select>
           </label>
           <label className="field">

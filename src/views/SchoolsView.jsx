@@ -1,20 +1,108 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
-import { Card, FileButton, Modal } from '../components/ui'
-import { DISTRICTS, SCHOOLS_40, schoolSeedId } from '../lib/constants'
-import { uid, toCSV, downloadFile } from '../lib/utils'
-import { studentsOf } from '../lib/compute'
+import { Card, FileButton, Kpi, Modal } from '../components/ui'
+import { DISTRICTS, MONTHS, SCHOOLS_40, TESTS, schoolSeedId } from '../lib/constants'
+import { uid, toCSV, downloadFile, studentDisplayName } from '../lib/utils'
+import { band, genderCounts, recScore, schoolMonthAvg, studentsOf, testData, testStats, visibleSchools } from '../lib/compute'
+import { canManageSchools, isGlobalRole } from '../lib/access'
 
 const empty = { name: '', district: '', director: '' }
 
+const directorOf = (db, schoolId) => {
+  const user = db.users.find((u) => u.role === 'director' && (u.schoolId === schoolId || u.scope === schoolId))
+  return user || null
+}
+
+const operatorOf = (db, schoolId) => {
+  const user = db.users.find((u) => u.role === 'operator' && (u.schoolId === schoolId || u.scope === schoolId))
+  return user || null
+}
+
+function SchoolPeek({ db, school, month, onClose, onOpenSynthesis, onOpenSupervision }) {
+  const students = studentsOf(db, school.id)
+  const genders = genderCounts(students)
+  const monthAvg = schoolMonthAvg(db, school.id, month)
+  const gt = testStats(db, school.id, month, 'GT')
+  const director = directorOf(db, school.id)
+  const operator = operatorOf(db, school.id)
+
+  const studentAverage = (student) => {
+    let sum = 0
+    let n = 0
+    MONTHS.forEach((m) => TESTS.forEach((t) => {
+      const score = recScore(testData(db, school.id, m, t.k)[student.id])
+      if (score.complete) { sum += score.pct; n += 1 }
+    }))
+    return n ? Math.round(sum / n) : null
+  }
+
+  return (
+    <Modal title={`École — ${school.name}`} onClose={onClose} onConfirm={() => onOpenSynthesis(school.id)} confirmLabel="Ouvrir la synthèse">
+      <p className="mini" style={{ marginTop: 0 }}>
+        {school.district ?? school.zone ?? 'District non renseigné'}
+        {school.director ? ` · Directeur : ${school.director}` : ''}
+      </p>
+
+      <div className="grid-4" style={{ marginBottom: 14 }}>
+        <Kpi label="Élèves" value={students.length} hint={`F: ${genders.F} · M: ${genders.M}`} />
+        <Kpi label={`Moyenne ${month}`} value={`${monthAvg} %`} hint={monthAvg ? band(db, monthAvg).label : '—'} />
+        <Kpi label="Grand Test" value={gt.scored ? `${gt.avg} %` : '—'} hint={`${gt.done}/${gt.total} notés`} />
+        <Kpi label="Comptes de l’école" value={(director ? 1 : 0) + (operator ? 1 : 0)} hint="Directeur + opérateur" />
+      </div>
+
+      <div className="note">
+        <b>Directeur :</b> {director ? `${director.name} · ${director.phone || 'téléphone non renseigné'}` : school.director || 'non défini'}
+        <br />
+        <b>Opérateur de saisie :</b> {operator ? `${operator.name} · ${operator.phone || 'téléphone non renseigné'}` : 'non défini'}
+      </div>
+
+      {students.length ? (
+        <div className="table-wrap" style={{ maxHeight: '34vh' }}>
+          <table>
+            <thead><tr><th>Élève</th><th>Genre</th><th className="num">Moyenne cumulée</th><th>Palier</th></tr></thead>
+            <tbody>
+              {students.map((student) => {
+                const avg = studentAverage(student)
+                const level = avg === null ? null : band(db, avg)
+                return (
+                  <tr key={student.id}>
+                    <td><b>{studentDisplayName(student)}</b></td>
+                    <td>{student.genre === 'M' ? 'M' : student.genre === 'F' ? 'F' : '—'}</td>
+                    <td className="num">{avg === null ? '—' : `${avg} %`}</td>
+                    <td>{level ? <span className={`badge ${level.cls}`}>{level.label}</span> : <span className="mini">Aucune note</span>}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : <div className="empty">Aucun élève enregistré dans cette école.</div>}
+
+      <div className="row" style={{ marginTop: 12 }}>
+        <button className="btn" onClick={() => onOpenSupervision(school.id)}>✅ Voir la supervision de l’école</button>
+      </div>
+    </Modal>
+  )
+}
+
 export default function SchoolsView() {
-  const { db, updateDB, toast } = useApp()
+  const { db, session, updateDB, toast, ui, setUI, setView } = useApp()
   const [form, setForm] = useState(empty)
   const [modal, setModal] = useState(null)
+  const [peek, setPeek] = useState(null)
   const [q, setQ] = useState('')
   const [district, setDistrict] = useState('')
 
+  if (!isGlobalRole(session.role)) {
+    return <div className="card"><div className="empty">Cette section est réservée aux administrateurs.</div></div>
+  }
+
+  const canManage = canManageSchools(session.role)
+  const schools = visibleSchools(db, session)
+  const districtOptions = Array.from(new Set(schools.map((s) => s.district ?? s.zone).filter(Boolean)))
+
   const add = () => {
+    if (!canManage) return
     if (!form.name.trim()) { toast('Le nom de l’école est obligatoire', 'err'); return }
     updateDB((d) => d.schools.push({ id: uid(), name: form.name.trim(), district: form.district.trim(), director: form.director.trim() }))
     setForm(empty)
@@ -22,6 +110,7 @@ export default function SchoolsView() {
   }
 
   const openEdit = (school) => {
+    if (!canManage) return
     setForm({ name: school.name, district: school.district ?? school.zone ?? '', director: school.director || '' })
     setModal({ kind: 'edit', id: school.id })
   }
@@ -48,11 +137,12 @@ export default function SchoolsView() {
   }
 
   const init40 = () => {
+    if (!canManage) return
     let added = 0
     updateDB((d) => {
-      SCHOOLS_40.forEach(([name, district], i) => {
+      SCHOOLS_40.forEach(([name, districtName], i) => {
         if (!d.schools.some((s) => s.name.trim().toLowerCase() === name.toLowerCase())) {
-          d.schools.push({ id: schoolSeedId(i), name, district, director: '' })
+          d.schools.push({ id: schoolSeedId(i), name, district: districtName, director: '' })
           added += 1
         }
       })
@@ -63,11 +153,12 @@ export default function SchoolsView() {
   const exportCSV = () => {
     downloadFile('ecoles_cm2.csv', toCSV([
       ['Nom', 'District', 'Directeur', 'ID'],
-      ...db.schools.map((s) => [s.name, s.district ?? s.zone ?? '', s.director, s.id]),
+      ...schools.map((s) => [s.name, s.district ?? s.zone ?? '', s.director, s.id]),
     ]), 'text/csv;charset=utf-8')
   }
 
   const importCSV = (text) => {
+    if (!canManage) return
     const lines = String(text).replace(/^\ufeff/, '').split(/\r?\n/).filter((l) => l.trim())
     const start = /^(nom|name)$/i.test(lines[0]?.split(';')[0].trim() || '') ? 1 : 0
     const existing = new Set(db.schools.map((s) => s.name.toLowerCase()))
@@ -82,9 +173,22 @@ export default function SchoolsView() {
     toast(`${toAdd.length} école(s) importée(s)`, 'ok')
   }
 
+  const openSynthesis = (schoolId) => {
+    setUI({ ...ui, synSchool: schoolId })
+    setPeek(null)
+    setView('synthesis')
+  }
+
+  const openSupervision = (schoolId) => {
+    setUI({ ...ui, supSchool: schoolId || null })
+    setPeek(null)
+    setView('supervision')
+  }
+
   const target = modal?.kind === 'edit' ? db.schools.find((s) => s.id === modal.id) : null
+  const peeked = peek ? db.schools.find((s) => s.id === peek) : null
   const qn = q.trim().toLowerCase()
-  const filtered = db.schools.filter((s) => {
+  const filtered = schools.filter((s) => {
     if (district && (s.district ?? s.zone ?? '') !== district) return false
     if (qn && !s.name.toLowerCase().includes(qn)) return false
     return true
@@ -93,35 +197,43 @@ export default function SchoolsView() {
   return (
     <>
       <h1>Écoles</h1>
-      <p className="sub">Créez les écoles du dispositif. La base démarre vierge : aucune donnée de démonstration.</p>
+      <p className="sub">
+        {canManage
+          ? 'Créez et administrez les écoles du dispositif. Vous pouvez entrer dans chaque école pour consulter sa vie pédagogique.'
+          : 'Les écoles de vos districts. Ouvrez une école pour consulter ses élèves, ses notes et sa synthèse.'}
+      </p>
 
-      <Card title={`Liste des écoles (${filtered.length}/${db.schools.length})`} actions={
+      <Card title={`Liste des écoles (${filtered.length}/${schools.length})`} actions={
         <>
-          <button className="btn" onClick={init40}>⚡ Initialiser les 40 écoles réelles</button>
+          {canManage && <button className="btn" onClick={init40}>⚡ Initialiser les 40 écoles réelles</button>}
           <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
-          <FileButton label="⬆ Import CSV" accept=".csv,text/csv" onFile={importCSV} />
+          {canManage && <FileButton label="⬆ Import CSV" accept=".csv,text/csv" onFile={importCSV} />}
         </>
       }>
         <div className="grid-4 form-row" style={{ marginBottom: 10 }}>
           <label className="field"><span>Rechercher une école</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom de l'école..." /></label>
-          <label className="field"><span>Filtrer par district</span>
-            <select value={district} onChange={(e) => setDistrict(e.target.value)}>
-              <option value="">Tous les districts</option>
-              {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
-          </label>
+          {districtOptions.length > 1 && (
+            <label className="field"><span>Filtrer par district</span>
+              <select value={district} onChange={(e) => setDistrict(e.target.value)}>
+                <option value="">Tous les districts</option>
+                {districtOptions.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </label>
+          )}
         </div>
-        <div className="grid-4 form-row">
-          <label className="field"><span>Nom</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="École élémentaire …" /></label>
-          <label className="field"><span>District</span>
-            <select value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })}>
-              <option value="">— Choisir —</option>
-              {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
-          </label>
-          <label className="field"><span>Directeur / directrice</span><input value={form.director} onChange={(e) => setForm({ ...form, director: e.target.value })} /></label>
-          <label className="field"><span>&nbsp;</span><button className="btn primary" onClick={add}>+ Ajouter l’école</button></label>
-        </div>
+        {canManage && (
+          <div className="grid-4 form-row">
+            <label className="field"><span>Nom</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="École élémentaire …" /></label>
+            <label className="field"><span>District</span>
+              <select value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })}>
+                <option value="">— Choisir —</option>
+                {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </label>
+            <label className="field"><span>Directeur / directrice</span><input value={form.director} onChange={(e) => setForm({ ...form, director: e.target.value })} /></label>
+            <label className="field"><span>&nbsp;</span><button className="btn primary" onClick={add}>+ Ajouter l’école</button></label>
+          </div>
+        )}
         {filtered.length ? (
           <div className="table-wrap">
             <table>
@@ -135,16 +247,28 @@ export default function SchoolsView() {
                     <td>{s.director || '—'}</td>
                     <td className="num">{studentsOf(db, s.id).length}</td>
                     <td className="nowrap">
-                      <button className="btn sm" onClick={() => openEdit(s)}>✎</button>{' '}
-                      <button className="btn sm danger" onClick={() => setModal({ kind: 'delete', id: s.id })}>🗑</button>
+                      <button className="btn sm primary" title="Entrer dans l’école" onClick={() => setPeek(s.id)}>👁 Consulter</button>{' '}
+                      {canManage && <button className="btn sm" title="Modifier" onClick={() => openEdit(s)}>✎</button>}{' '}
+                      {canManage && <button className="btn sm danger" title="Supprimer" onClick={() => setModal({ kind: 'delete', id: s.id })}>🗑</button>}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : <div className="empty"><div className="empty-icon">🏫</div>Aucune école enregistrée.</div>}
+        ) : <div className="empty"><div className="empty-icon">🏫</div>Aucune école visible.</div>}
       </Card>
+
+      {peeked && (
+        <SchoolPeek
+          db={db}
+          school={peeked}
+          month={ui.synMonth}
+          onClose={() => setPeek(null)}
+          onOpenSynthesis={openSynthesis}
+          onOpenSupervision={openSupervision}
+        />
+      )}
 
       {modal?.kind === 'edit' && target && (
         <Modal title="Modifier l’école" onClose={() => setModal(null)} onConfirm={saveEdit}>

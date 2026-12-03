@@ -1,10 +1,11 @@
 import { DB_KEY, RUBRICS, SCHOOLS_40, SESSION_KEY, schoolSeedId } from './constants'
+import { normalizeUser, sessionFromUser } from './access'
 
 export function defaultDB() {
   const thresholds = {}
   RUBRICS.forEach((r) => { thresholds[r.k] = r.max / 2 })
   return {
-    version: 2,
+    version: 3,
     super: { email: 'cniefgranddakar@education.sn', password: 'admin2026' },
     thresholds,
     totalThreshold: 140,
@@ -58,8 +59,9 @@ export function loadDB() {
       grades: saved.grades || {},
       locks: saved.locks || {},
       schools,
-      users: (saved.users || []).map((u) => ({ ...u, email: u.email || u.username || '' })),
+      users: (saved.users || []).map((u) => normalizeUser({ ...u, email: u.email || u.username || '' })),
       meta: { ...meta, schoolsSeeded40: true },
+      version: Math.max(Number(saved.version || 0), 3),
     }
   } catch {
     return defaultDB()
@@ -78,17 +80,10 @@ export function loadSession(db) {
   try {
     const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null')
     if (!s) return null
-    if (s.role === 'super') return s
-    const user = db.users.find((u) => u.id === s.userId)
-    if (!user) return null
-    return {
-      role: user.role,
-      userId: user.id,
-      email: user.email || user.username,
-      name: user.name,
-      schoolId: user.schoolId,
-      scope: user.scope,
-    }
+    if (s.role === 'super') return { ...s, name: s.name || 'Super Administrateur' }
+    const found = db.users.find((u) => u.id === s.userId)
+    if (!found) return null
+    return sessionFromUser(found)
   } catch {
     return null
   }

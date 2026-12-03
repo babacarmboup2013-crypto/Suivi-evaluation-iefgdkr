@@ -5,17 +5,28 @@ export const schoolById = (db, id) => db.schools.find((s) => s.id === id)
 
 export function visibleSchools(db, session) {
   if (!session) return []
-  if (session.role === 'operator') {
-    return db.schools.filter((s) => s.id === session.schoolId)
+  if (session.role === 'director' || session.role === 'operator') {
+    const sid = session.schoolId || session.scope
+    return db.schools.filter((s) => s.id === sid)
   }
-  if (session.role === 'admin' && session.scope && session.scope !== 'all') {
-    if (session.scope.startsWith('district:')) {
-      return db.schools.filter((s) => (s.district ?? s.zone) === session.scope.slice(9))
+  if (session.role === 'admin') {
+    // Multi-districts (modèle actuel) ; repli sur l'ancien champ « scope ».
+    const districts = Array.isArray(session.districts) && session.districts.length
+      ? session.districts
+      : (() => {
+        const scope = String(session.scope || '')
+        if (scope.startsWith('district:')) return [scope.slice(9)]
+        if (scope.startsWith('zone:')) return [scope.slice(5)]
+        return []
+      })()
+    if (districts.length) {
+      return db.schools.filter((s) => districts.includes(s.district ?? s.zone))
     }
-    if (session.scope.startsWith('zone:')) { // legacy
-      return db.schools.filter((s) => (s.district ?? s.zone) === session.scope.slice(5))
+    const scope = String(session.scope || '')
+    if (scope && scope !== 'all' && !scope.includes(':')) {
+      // Ancien compte limité à une seule école.
+      return db.schools.filter((s) => s.id === scope)
     }
-    return db.schools.filter((s) => s.id === session.scope)
   }
   return db.schools.slice()
 }

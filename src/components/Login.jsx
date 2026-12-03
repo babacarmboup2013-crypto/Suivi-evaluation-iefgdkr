@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import { sessionFromUser } from '../lib/access'
 import { verifyPassword } from '../lib/crypto'
 
 async function findUserByPassword(users, email, password) {
@@ -49,19 +50,12 @@ export default function Login() {
     const u = email.trim().toLowerCase()
     const superEmail = (db.super.email || db.super.username || '').toLowerCase()
     if (u === superEmail && await verifyPassword(password, db.super.password)) {
-      login({ role: 'super', email: db.super.email || db.super.username })
+      login({ role: 'super', email: db.super.email || db.super.username, name: 'Super Administrateur' })
       return
     }
     const user = await findUserByPassword(db.users, u, password)
     if (user) {
-      login({
-        role: user.role,
-        userId: user.id,
-        email: user.email || user.username,
-        name: user.name,
-        schoolId: user.schoolId,
-        scope: user.scope,
-      })
+      login(sessionFromUser(user))
       return
     }
     setError('Email ou mot de passe incorrect.')

@@ -1079,6 +1079,22 @@ tbody tr:hover { background: var(--soft); }
   background: var(--panel); border: 3px solid #f2f2f2; border-radius: 999px;
 }
 
+/* ---------- Comptes : sélection multi-districts ---------- */
+.check-field { display: flex; flex-direction: column; gap: 2px; }
+.check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 14px; }
+.check-line {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 12.5px; color: var(--ink-700);
+  text-transform: none; letter-spacing: normal; font-weight: 500;
+}
+#app .check-line input[type="checkbox"] {
+  width: 15px; height: 15px; min-width: 0; margin: 0;
+  padding: 0; accent-color: var(--navy); flex: none;
+}
+#app .check-line span { text-transform: none; letter-spacing: normal; font-weight: 500; }
+#app .user { min-width: 0; }
+#app .user .mini { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ======================= Responsive ======================= */
 @media (max-width: 1100px) {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1126,6 +1142,10 @@ tbody tr:hover { background: var(--soft); }
   #app .pyramid-axis, #app .pyramid-row { grid-template-columns: 1fr 64px 1fr; gap: 6px; }
   #app .pyramid-axis { font-size: 9px; }
   #app .pyramid-age { font-size: 10px; }
+  .check-grid { grid-template-columns: 1fr; }
+  #app .user { gap: 8px; }
+  #app .user .mini { max-width: 84px; }
+  #app .topbar { min-height: 60px; height: auto; }
 }
 
 /* ======================= Impression ======================= */

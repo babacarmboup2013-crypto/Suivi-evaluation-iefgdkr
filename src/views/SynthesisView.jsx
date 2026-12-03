@@ -10,12 +10,21 @@ import { downloadFile, toCSV, studentDisplayName } from '../lib/utils'
 export default function SynthesisView() {
   const { db, session, ui, setUI } = useApp()
   const schools = visibleSchools(db, session)
-  const isOperator = session.role === 'operator'
-  const sid = isOperator
+  const isSchoolUser = session.role === 'director' || session.role === 'operator'
+  const sid = isSchoolUser
     ? session.schoolId
     : (schools.some((s) => s.id === ui.synSchool) ? ui.synSchool : schools[0]?.id)
   const school = schoolById(db, sid)
   const month = ui.synMonth
+
+  const directorUser = db.users.find((u) => u.role === 'director' && (u.schoolId === sid || u.scope === sid)) || null
+  const operatorUser = db.users.find((u) => u.role === 'operator' && (u.schoolId === sid || u.scope === sid)) || null
+  const directorLabel = directorUser
+    ? `${directorUser.name} · ${directorUser.phone || school?.director || 'téléphone non renseigné'}`
+    : (school?.director || 'Non défini')
+  const operatorLabel = operatorUser
+    ? `${operatorUser.name} · ${operatorUser.phone || 'téléphone non renseigné'}`
+    : 'Non défini'
 
   if (!school) {
     return <div className="card"><div className="empty">Aucune école disponible.</div></div>
@@ -55,15 +64,14 @@ export default function SynthesisView() {
 
   return (
     <>
-      <h1>{isOperator ? 'Ma synthèse' : 'Synthèse par école'} — {school.name}</h1>
+      <h1>{isSchoolUser ? 'Ma synthèse' : 'Synthèse par école'} — {school.name}</h1>
       <p className="sub">
         {(school.district ?? school.zone) ? `District : ${school.district ?? school.zone} · ` : ''}
-        {school.director ? `Directeur : ${school.director} · ` : ''}
-        Mois :{' '}
+        Directeur : {directorLabel} · Opérateur : {operatorLabel} · Mois :{' '}
         <select value={month} onChange={(e) => setUI({ ...ui, synMonth: e.target.value })}>
           {MONTHS.map((m) => <option key={m}>{m}</option>)}
         </select>
-        {!isOperator && schools.length > 1 && (
+        {!isSchoolUser && schools.length > 1 && (
           <> · École :{' '}
             <select value={sid} onChange={(e) => setUI({ ...ui, synSchool: e.target.value })}>
               {schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

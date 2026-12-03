@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Badge, Card, FileButton, Kpi, Modal } from '../components/ui'
-import { DISTRICTS, MONTHS, RUBRICS, STATUS_LABEL, TESTS, TOTAL } from '../lib/constants'
+import { MONTHS, RUBRICS, STATUS_LABEL, TESTS, TOTAL } from '../lib/constants'
 import {
   band, genderCounts, genderPerf, globalGenderStats, globalStats, isLocked, recMastery, recScore, recStatus,
   schoolTestSolutions, studentRemediation, studentsOf, testData, testStats, visibleSchools,
@@ -13,10 +13,16 @@ export default function SupervisionView() {
   const [report, setReport] = useState(null) // { sid, month, test }
   const [q, setQ] = useState('')
   const [district, setDistrict] = useState('')
-  const schools = visibleSchools(db, session)
+  const allSchools = visibleSchools(db, session)
+  const isSchoolUser = session.role === 'director' || session.role === 'operator'
+  const focused = allSchools.find((s) => s.id === ui.supSchool) || null
+  const schools = focused ? [focused] : allSchools
   const month = ui.supMonth
   const stats = globalStats(db, schools, month)
   const gender = globalGenderStats(db, schools, month)
+  const districtOptions = Array.from(new Set(
+    schools.map((s) => s.district ?? s.zone).filter(Boolean),
+  ))
 
   const toggleLock = (sid, test) => {
     const locked = isLocked(db, sid, month, test)
@@ -78,13 +84,20 @@ export default function SupervisionView() {
 
   return (
     <>
-      <h1>Supervision des saisies</h1>
+      <h1>{isSchoolUser ? 'Suivi de mon école' : 'Supervision des saisies'}</h1>
       <p className="sub">
         Suivi de l’avancement par école et par test — mois de{' '}
         <select value={month} onChange={(e) => setUI({ ...ui, supMonth: e.target.value })}>
           {MONTHS.map((m) => <option key={m}>{m}</option>)}
         </select>
       </p>
+      {focused && !isSchoolUser && (
+        <p className="mini">
+          Vue de l’école <b>{focused.name}</b>
+          {' · '}
+          <button className="btn sm" onClick={() => setUI({ ...ui, supSchool: null })}>Voir toutes les écoles</button>
+        </p>
+      )}
 
       <div className="grid-4" style={{ marginBottom: 16 }}>
         <Kpi label="Écoles" value={stats.schools} />
@@ -104,18 +117,20 @@ export default function SupervisionView() {
 
       <Card title={`État d’avancement — ${month}`} actions={
         <>
-          <FileButton label="⬆ Fusionner un fichier école (.json)" accept=".json,application/json" onFile={mergeFile} />
+          {!isSchoolUser && <FileButton label="⬆ Fusionner un fichier école (.json)" accept=".json,application/json" onFile={mergeFile} />}
           <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
         </>
       }>
         <div className="grid-4 form-row" style={{ marginBottom: 10 }}>
           <label className="field"><span>Rechercher une école</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom de l'école..." /></label>
-          <label className="field"><span>District</span>
-            <select value={district} onChange={(e) => setDistrict(e.target.value)}>
-              <option value="">Tous les districts</option>
-              {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
-          </label>
+          {districtOptions.length > 1 && (
+            <label className="field"><span>District</span>
+              <select value={district} onChange={(e) => setDistrict(e.target.value)}>
+                <option value="">Tous les districts</option>
+                {districtOptions.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </label>
+          )}
         </div>
         {filtered.length ? (
           <div className="table-wrap">

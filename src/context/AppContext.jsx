@@ -8,7 +8,7 @@ import { deleteRemoteState, fetchRemoteState, initialSync, mergeStates, pushRemo
 
 const AppContext = createContext(null)
 
-const firstView = (session) => (session ? NAV[session.role][0][0] : null)
+const firstView = (session) => (session ? (NAV[session.role]?.[0]?.[0] ?? null) : null)
 
 export function AppProvider({ children }) {
   const [db, setDB] = useState(loadDB)
@@ -27,6 +27,7 @@ export function AppProvider({ children }) {
     supMonth: 'Octobre',
     synMonth: 'Octobre',
     synSchool: null,
+    supSchool: null,
   })
   const dbRef = useRef(db)
   const timerRef = useRef(null)

@@ -45,7 +45,7 @@ const ICONS = {
 }
 
 export default function Shell() {
-  const { db, session, view, setView, updateDB, logout, toast, toasts, sync } = useApp()
+  const { db, session, view, setView, updateDB, logout, toast, toasts, sync, setUI } = useApp()
   const [pwOpen, setPwOpen] = useState(false)
   const [pw, setPw] = useState({ old: '', next: '', confirm: '' })
 
@@ -53,6 +53,9 @@ export default function Shell() {
   const current = links.find((item) => item[0] === view) || links[0]
   const View = VIEWS[view] || VIEWS[current?.[0]] || (() => null)
   const schoolName = session.schoolId ? schoolById(db, session.schoolId)?.name || '' : ''
+  const scopeText = schoolName || (session.role === 'admin'
+    ? (session.districts?.length ? session.districts.join(' · ') : 'Tous les districts')
+    : (session.role === 'super' || session.role === 'principal' ? 'Tous les districts' : ''))
   const displayName = session.name || session.email || session.username || 'Compte'
   const initials = String(displayName).slice(0, 2).toUpperCase()
 
@@ -87,7 +90,7 @@ export default function Shell() {
 
         <div className="nav-label">Espace de travail</div>
         {links.map(([id, icon, label]) => (
-          <button key={id} title={label} className={`nav-btn ${view === id ? 'active' : ''}`} onClick={() => setView(id)}>
+          <button key={id} title={label} className={`nav-btn ${view === id ? 'active' : ''}`} onClick={() => { setUI((u) => ({ ...u, supSchool: null })); setView(id) }}>
             <span className="nav-icon"><i className={`bx ${ICONS[id] || 'bx-circle'}`} /></span>{label}
           </button>
         ))}
@@ -121,7 +124,7 @@ export default function Shell() {
             <small>Suivi-évaluation IGDKR · CM2 APC</small>
           </div>
           <div className="user">
-            {schoolName && <span className="mini">{schoolName}</span>}
+            {scopeText && <span className="mini" title={scopeText}>{scopeText}</span>}
             <span className="role-pill">{ROLE_LABEL[session.role]}</span>
             <span className="avatar">{initials}</span>
           </div>
