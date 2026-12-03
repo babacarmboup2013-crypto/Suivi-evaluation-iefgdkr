@@ -78,24 +78,25 @@ button { cursor: pointer; }
 }
 .brand small { display: block; color: var(--mut); font-size: 11px; line-height: 1.25; margin-top: 1px; }
 .sidebar-user {
-  display: flex; align-items: center; gap: 12px;
-  padding: 14px 8px; margin: 2px 0 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 16px 8px; margin: 2px 0 6px;
   border-bottom: 1px solid rgba(255,255,255,.08);
+  text-align: center;
 }
 .sidebar-user .avatar {
-  width: 40px; height: 40px; border-radius: 10px;
+  width: 48px; height: 48px; border-radius: 12px;
   background: linear-gradient(135deg, #fcd34d, #f59e0b);
   color: #fff; display: grid; place-items: center;
-  font-weight: 700; font-size: 13px; flex: none;
+  font-weight: 700; font-size: 15px; flex: none;
 }
-.sidebar-user-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sidebar-user-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; align-items: center; }
 .sidebar-user-info b {
   font-size: 13px; font-weight: 700; color: #fff; line-height: 1.3;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .sidebar-user-info small {
   font-size: 11px; color: rgba(255,255,255,.65); line-height: 1.3;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .sidebar-user-info .sidebar-user-scope { color: rgba(255,255,255,.45); font-size: 10.5px; }
 .nav-label {
@@ -883,9 +884,9 @@ tbody tr:hover { background: var(--soft); }
   border-radius: 8px; font-size: 11px;
 }
 #app .sidebar-user .avatar {
-  width: 40px; height: 40px; border-radius: 10px;
+  width: 48px; height: 48px; border-radius: 12px;
   background: linear-gradient(135deg, #fcd34d, #f59e0b);
-  color: #fff; font-size: 13px;
+  color: #fff; font-size: 15px;
 }
 #app .user-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 #app .user-id b {
