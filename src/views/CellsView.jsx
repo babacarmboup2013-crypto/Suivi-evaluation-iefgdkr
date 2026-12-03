@@ -337,17 +337,21 @@ export default function CellsView() {
           }
         >
           <div className="pv-sheet">
-            <div className="pv-head">
-              <div className="pv-head-left">
+            <div className="pv-head pv-head-center">
+              <div className="pv-republic">
+                <svg className="pv-flag" viewBox="0 0 900 600" width="54" height="36" aria-label="Drapeau du Sénégal">
+                  <rect width="300" height="600" fill="#00853F"/>
+                  <rect x="300" width="300" height="600" fill="#FDEF42"/>
+                  <rect x="600" width="300" height="600" fill="#E31B23"/>
+                  <polygon fill="#00853F" points="450,200 473,270 547,270 487,314 510,384 450,340 390,384 413,314 353,270 427,270"/>
+                </svg>
                 <div><b>République du Sénégal</b></div>
                 <div>Un Peuple – Un But – Une Foi</div>
                 <div className="pv-sep" />
                 <div>Ministère de l’Éducation Nationale</div>
                 <div>Inspection d’Académie de Dakar</div>
                 <div>Inspection de l’Éducation et de la Formation de Grand Dakar</div>
-              </div>
-              <div className="pv-head-right">
-                <div className="pv-cell-name">{selected.name}</div>
+                <div className="pv-cell-name" style={{ marginTop: 10 }}>{selected.name}</div>
                 <div className="mini">{selected.district || ''}</div>
               </div>
             </div>

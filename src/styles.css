@@ -1237,7 +1237,11 @@ tbody tr:hover { background: var(--soft); }
 .pv-head { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 14px; font-size: 13px; color: var(--ink); }
 .pv-head-left { line-height: 1.5; }
 .pv-head-right { text-align: right; line-height: 1.5; }
+.pv-head-center { justify-content: center; text-align: center; }
+.pv-republic { display: flex; flex-direction: column; align-items: center; line-height: 1.5; }
+.pv-flag { display: block; margin: 0 auto 8px; border: 1px solid #d1d5db; }
 .pv-sep { width: 60px; height: 1px; background: #94a3b8; margin: 8px 0; }
+.pv-head-center .pv-sep { margin: 8px auto; }
 .pv-cell-name { font-weight: 700; margin-top: 8px; color: var(--navy); }
 .pv-title { text-align: center; font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; margin: 8px 0 16px; color: var(--navy); }
 .pv-sheet textarea { width: 100%; resize: vertical; }
