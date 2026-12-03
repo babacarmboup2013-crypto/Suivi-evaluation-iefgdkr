@@ -347,7 +347,6 @@ export default function CellsView() {
                 <div>Inspection de l’Éducation et de la Formation de Grand Dakar</div>
               </div>
               <div className="pv-head-right">
-                <div>Dakar, le {pv.faitDate || '……/……/……'}</div>
                 <div className="pv-cell-name">{selected.name}</div>
                 <div className="mini">{selected.district || ''}</div>
               </div>
