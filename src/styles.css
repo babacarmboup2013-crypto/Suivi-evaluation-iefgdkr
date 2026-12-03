@@ -77,6 +77,27 @@ button { cursor: pointer; }
   letter-spacing: -.025em; line-height: 1.2;
 }
 .brand small { display: block; color: var(--mut); font-size: 11px; line-height: 1.25; margin-top: 1px; }
+.sidebar-user {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 8px; margin: 2px 0 6px;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.sidebar-user .avatar {
+  width: 40px; height: 40px; border-radius: 10px;
+  background: linear-gradient(135deg, #fcd34d, #f59e0b);
+  color: #fff; display: grid; place-items: center;
+  font-weight: 700; font-size: 13px; flex: none;
+}
+.sidebar-user-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sidebar-user-info b {
+  font-size: 13px; font-weight: 700; color: #fff; line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sidebar-user-info small {
+  font-size: 11px; color: rgba(255,255,255,.65); line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sidebar-user-info .sidebar-user-scope { color: rgba(255,255,255,.45); font-size: 10.5px; }
 .nav-label {
   font-size: 10px; text-transform: uppercase; letter-spacing: .12em;
   color: var(--ink-400); font-weight: 700; padding: 16px 20px 6px;
@@ -293,7 +314,7 @@ p { margin: 0 0 10px; }
   display: grid; gap: 14px; margin-bottom: 16px;
 }
 .dash-kpis-top { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 10px; }
-.dash-kpis-main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dash-kpis-main { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .dash-charts {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px; margin-bottom: 16px; align-items: stretch;
@@ -861,6 +882,11 @@ tbody tr:hover { background: var(--soft); }
   background: var(--navy); color: #fff;
   border-radius: 8px; font-size: 11px;
 }
+#app .sidebar-user .avatar {
+  width: 40px; height: 40px; border-radius: 10px;
+  background: linear-gradient(135deg, #fcd34d, #f59e0b);
+  color: #fff; font-size: 13px;
+}
 #app .user-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 #app .user-id b {
   font-size: 12.5px; font-weight: 700; color: var(--ink);
@@ -1122,6 +1148,8 @@ tbody tr:hover { background: var(--soft); }
   #app .sidebar { width: 64px; flex-basis: 64px; }
   #app .brand { justify-content: center; padding: 12px 8px; }
   #app .brand > div:last-child { display: none; }
+  #app .sidebar-user { justify-content: center; padding: 12px 6px; }
+  #app .sidebar-user-info { display: none; }
   #app .nav-label { display: none; }
   #app .nav-btn {
     width: calc(100% - 12px); margin: 0 6px 4px; padding: 10px 0;

@@ -91,6 +91,15 @@ export default function Shell() {
           </div>
         </div>
 
+        <div className="sidebar-user">
+          <span className="avatar">{initials}</span>
+          <div className="sidebar-user-info">
+            <b>{displayName}</b>
+            <small>{ROLE_LABEL[session.role]}</small>
+            {scopeText && <small className="sidebar-user-scope">{scopeText}</small>}
+          </div>
+        </div>
+
         <div className="nav-label">Espace de travail</div>
         {links.map(([id, icon, label]) => (
           <button key={id} title={label} className={`nav-btn ${view === id ? 'active' : ''}`} onClick={() => { setUI((u) => ({ ...u, supSchool: null })); setView(id) }}>
@@ -122,15 +131,6 @@ export default function Shell() {
 
       <div className="main">
         <header className="topbar">
-          <div className="user">
-            <span className="avatar">{initials}</span>
-            <span className="user-id">
-              <b>{displayName}</b>
-              {session.email && <small>{session.email}</small>}
-            </span>
-            {scopeText && <span className="mini" title={scopeText}>{scopeText}</span>}
-            <span className="role-pill">{ROLE_LABEL[session.role]}</span>
-          </div>
           <div className="crumb">
             {current?.[2] || ''}
             <small>Suivi-évaluation IGDKR · CM2 APC</small>
