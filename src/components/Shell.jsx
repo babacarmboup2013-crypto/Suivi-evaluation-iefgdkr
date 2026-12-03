@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Modal } from './ui'
-import { ROLE_LABEL } from '../lib/constants'
+import { BUREAU_LABEL, ROLE_LABEL } from '../lib/constants'
 import { navForSession } from '../lib/access'
 import { hashPassword, verifyPassword } from '../lib/crypto'
 import { schoolById } from '../lib/compute'
@@ -108,7 +108,10 @@ export default function Shell() {
           </span>
           <div className="sidebar-user-info">
             <b>{displayName}</b>
-            <small>{ROLE_LABEL[session.role]}{session.restricted ? ' · accès restreint' : ''}</small>
+            <small>{ROLE_LABEL[session.role]}{session.bureau === 'bexco' ? ' · accès limité' : ''}</small>
+            {session.role === 'principal' && session.bureau && (
+              <small className="sidebar-user-scope">Bureau {BUREAU_LABEL[session.bureau] || session.bureau}</small>
+            )}
             {scopeText && <small className="sidebar-user-scope">{scopeText}</small>}
           </div>
         </div>

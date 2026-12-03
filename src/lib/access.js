@@ -1,4 +1,4 @@
-import { DISTRICTS, NAV } from './constants'
+import { BUREAU_RESTRICTED, BUREAUX, DISTRICTS, NAV } from './constants'
 
 // Rôles et périmètres ------------------------------------------------------
 export const ROLE_OPTIONS = {
@@ -17,10 +17,37 @@ export const isSchoolRole = (role) => SCHOOL_ROLES.includes(role)
 export const isGlobalRole = (role) => GLOBAL_ROLES.includes(role)
 export const isCellRole = (role) => CELL_ROLES.includes(role)
 
-// Un administrateur à accès restreint ne voit que les rubriques de pilotage
-// (tableau de bord, synthèses, écoles, supervision), sans gestion ni export.
-export const isRestrictedAdmin = (session) => Boolean(session?.restricted)
-  && (session?.role === 'admin' || session?.role === 'principal')
+// Le bureau détermine l'accès : seul le bureau BEXCO est limité aux rubriques
+// de pilotage (tableau de bord, synthèses, écoles, supervision), sans gestion.
+export const isRestrictedAdmin = (who) => {
+  const role = roleOf(who)
+  const bureau = typeof who === 'string' ? '' : (who?.bureau || '')
+  return bureau === BUREAU_RESTRICTED && (role === 'admin' || role === 'principal')
+}
+
+export function normalizeBureau(value) {
+  const key = String(value || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const map = {
+    ief: 'ief',
+    sg: 'sg',
+    inspecteur: 'inspecteurs',
+    inspecteurs: 'inspecteurs',
+    bexco: 'bexco',
+    suivi: 'suivi-évaluation',
+    'suivi evaluation': 'suivi-évaluation',
+    'service suivi evaluation': 'suivi-évaluation',
+  }
+  return map[key] || ''
+}
+
+export const isValidBureau = (value) => BUREAUX.includes(value)
 
 export function navForSession(session) {
   if (!session) return []
@@ -81,7 +108,10 @@ export function normalizeUser(user) {
     role,
     phone: user.phone || '',
     genre: user.genre === 'F' ? 'F' : 'M',
-    restricted: (role === 'admin' || role === 'principal') && Boolean(user.restricted),
+    // Ancien compte marqué « restreint » : migrate automatiquement vers BEXCO.
+    bureau: role === 'admin' || role === 'principal'
+      ? (normalizeBureau(user.bureau) || (user.restricted ? BUREAU_RESTRICTED : ''))
+      : '',
     schoolId: scoped ? userSchoolId(user) : null,
     cellId: isCell ? userCellId(user) : null,
     districts: role === 'admin' || role === 'principal' ? userDistricts(user) : [],
@@ -97,7 +127,8 @@ export function sessionFromUser(user) {
     name: u.name || '',
     phone: u.phone || '',
     genre: u.genre === 'F' ? 'F' : 'M',
-    restricted: Boolean(u.restricted),
+    bureau: u.bureau || '',
+    restricted: u.bureau === BUREAU_RESTRICTED,
     schoolId: u.schoolId || null,
     cellId: u.cellId || null,
     districts: u.districts || [],

@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext'
 import { Card, Modal } from '../components/ui'
 import { CELLS_22, DISTRICTS, MONTHS, PV_STATUS, cellSeedId } from '../lib/constants'
 import { uid } from '../lib/utils'
-import { canManageCells, canManageUsers, isGlobalRole } from '../lib/access'
+import { canManageCells, isGlobalRole, isRestrictedAdmin } from '../lib/access'
 
 const emptyPoint = () => ({ id: uid(), point: '', solution: '' })
 
@@ -60,7 +60,7 @@ export default function CellsView() {
   const isGlobal = isGlobalRole(session.role)
   const isCell = session.role === 'cell'
   const canManage = canManageCells(session)
-  const canValidate = isGlobal && !session.restricted
+  const canValidate = isGlobal && !isRestrictedAdmin(session)
 
   const myCellId = session.cellId || null
   const [month, setMonth] = useState(MONTHS[0])

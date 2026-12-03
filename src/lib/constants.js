@@ -13,6 +13,18 @@ export const DISTRICTS = [
   'HLM',
 ]
 
+// Bureaux des administrateurs principaux. Le bureau BEXCO est limité aux
+// rubriques de pilotage (voir NAV.adminRestricted).
+export const BUREAUX = ['ief', 'sg', 'inspecteurs', 'bexco', 'suivi-évaluation']
+export const BUREAU_RESTRICTED = 'bexco'
+export const BUREAU_LABEL = {
+  ief: 'IEF',
+  sg: 'SG',
+  inspecteurs: 'Inspecteurs',
+  bexco: 'BEXCO',
+  'suivi-évaluation': 'Suivi-évaluation',
+}
+
 // Les 40 écoles réelles du dispositif (id stable pour la fusion entre postes)
 export const SCHOOLS_40 = [
   ['EE AMADOU DIAGNE WORE', 'Biscuiterie / Grand Dakar'],
@@ -131,7 +143,7 @@ const ADMIN_NAV = [
   ['factures', '📄', 'Fiches PDF'],
 ]
 
-// Les cinq rubriques autorisées pour un administrateur à accès restreint.
+// Les cinq rubriques autorisées pour un administrateur principal du BEXCO.
 const ADMIN_RESTRICTED_NAV = ADMIN_NAV.slice(0, 5)
 
 export const NAV = {
