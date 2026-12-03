@@ -66,6 +66,7 @@ export default function CellsView() {
   const [month, setMonth] = useState(MONTHS[0])
   const [selectedId, setSelectedId] = useState(isCell ? myCellId : null)
   const [editCell, setEditCell] = useState(null)
+  const [deleteCell, setDeleteCell] = useState(null)
   const [cellForm, setCellForm] = useState({ name: '', district: '', responsable: '', schoolIds: [] })
   const [q, setQ] = useState('')
   const [dragOver, setDragOver] = useState(null)
@@ -168,6 +169,25 @@ export default function CellsView() {
       }
     })
     toast(editCell === 'new' ? 'Cellule créée' : 'Cellule mise à jour', 'ok')
+  }
+
+  const confirmDeleteCell = () => {
+    if (!canManage || !deleteCell) return false
+    const id = deleteCell.id
+    updateDB((d) => {
+      d.cells = (d.cells || []).filter((c) => c.id !== id)
+      if (d.cellPVs && d.cellPVs[id]) delete d.cellPVs[id]
+      ;(d.users || []).forEach((u) => {
+        if (u.cellId === id || String(u.scope || '') === `cell:${id}`) {
+          u.cellId = null
+          u.scope = 'all'
+        }
+      })
+    })
+    if (selectedId === id) setSelectedId(null)
+    if (draft && draft._cellId === id) setDraft(null)
+    toast(`Cellule « ${deleteCell.name} » supprimée`, 'ok')
+    return true
   }
 
   const moveSchoolToCell = (schoolId, targetCellId) => {
@@ -301,7 +321,8 @@ export default function CellsView() {
                       <td><span className={`badge ${st.cls}`}>{st.label}</span></td>
                       <td className="nowrap">
                         <button className="btn sm primary" onClick={() => { setSelectedId(c.id); setDraft(null) }}>Ouvrir PV</button>{' '}
-                        {canManage && <button className="btn sm" onClick={() => openEditCell(c)}>✎</button>}
+                        {canManage && <button className="btn sm" onClick={() => openEditCell(c)}>✎</button>}{' '}
+                        {canManage && <button className="btn sm danger" onClick={() => setDeleteCell(c)}>🗑</button>}
                       </td>
                     </tr>
                   )
@@ -440,6 +461,18 @@ export default function CellsView() {
             </select>
           </label>
           <label className="field"><span>Responsable</span><input value={cellForm.responsable} onChange={(e) => setCellForm({ ...cellForm, responsable: e.target.value })} /></label>
+        </Modal>
+      )}
+
+      {deleteCell && (
+        <Modal
+          title="Supprimer la cellule CAP"
+          confirmLabel="Supprimer"
+          onClose={() => setDeleteCell(null)}
+          onConfirm={confirmDeleteCell}
+        >
+          <p>Confirmez-vous la suppression de la cellule <b>{deleteCell.name}</b> ?</p>
+          <p className="mini">Ses PV de séance seront également supprimés et les écoles rattachées deviendront « Non affectées ».</p>
         </Modal>
       )}
     </div>
