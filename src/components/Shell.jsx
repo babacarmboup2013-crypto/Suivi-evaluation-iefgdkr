@@ -131,12 +131,6 @@ export default function Shell() {
       </aside>
 
       <div className="main">
-        <header className="topbar">
-          <div className="crumb">
-            {current?.[2] || ''}
-            <small>Suivi-évaluation IGDKR · CM2 APC</small>
-          </div>
-        </header>
         <main className="content"><View /></main>
         <footer className="app-foot">Copyright@2026-Suivievaluation-built by BMCNIEF</footer>
       </div>
