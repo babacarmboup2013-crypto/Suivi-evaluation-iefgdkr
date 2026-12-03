@@ -23,15 +23,19 @@ export default function GlobalView() {
   schools.forEach((s) => TESTS.forEach((t) => {
     const ra = rubricAverages(db, s.id, month, t.k)
     RUBRICS.forEach((r) => {
-      if (ra[r.k].n) { rubTotals[r.k].sum += ra[r.k].avg; rubTotals[r.k].n += 1 }
+      if (ra[r.k]?.n) { rubTotals[r.k].sum += ra[r.k].avg; rubTotals[r.k].n += 1 }
     })
   }))
   const rubItems = RUBRICS.map((r) => ({
     label: r.short,
     value: rubTotals[r.k].n ? Math.round(rubTotals[r.k].sum / rubTotals[r.k].n) : 0,
+    assessed: rubTotals[r.k].n > 0,
     color: r.k.endsWith('C') ? '#3b82f6' : '#1d4ed8',
   }))
-  const weakest = rubItems.slice().sort((a, b) => a.value - b.value).slice(0, 3)
+  const weakest = rubItems
+    .filter((r) => r.assessed)
+    .sort((a, b) => a.value - b.value)
+    .slice(0, 3)
   const monthSeries = MONTHS.map((m) => globalStats(db, schools, m).avg)
   const testSeries = TESTS.map((t) => testAverageForSchools(db, schools, month, t.k))
 
