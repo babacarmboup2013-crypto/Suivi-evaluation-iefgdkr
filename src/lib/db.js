@@ -80,7 +80,7 @@ export function loadSession(db) {
   try {
     const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null')
     if (!s) return null
-    if (s.role === 'super') return { ...s, name: s.name || 'Super Administrateur' }
+    if (s.role === 'super') return { ...s, name: s.name === 'Super Administrateur' || !s.name ? 'Babacar MBOUP' : s.name }
     const found = db.users.find((u) => u.id === s.userId)
     if (!found) return null
     return sessionFromUser(found)

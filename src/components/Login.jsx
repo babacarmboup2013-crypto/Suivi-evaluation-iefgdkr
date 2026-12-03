@@ -50,7 +50,7 @@ export default function Login() {
     const u = email.trim().toLowerCase()
     const superEmail = (db.super.email || db.super.username || '').toLowerCase()
     if (u === superEmail && await verifyPassword(password, db.super.password)) {
-      login({ role: 'super', email: db.super.email || db.super.username, name: 'Super Administrateur' })
+      login({ role: 'super', email: db.super.email || db.super.username, name: 'Babacar MBOUP' })
       return
     }
     const user = await findUserByPassword(db.users, u, password)
