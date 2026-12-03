@@ -123,13 +123,13 @@ export default function Shell() {
       <div className="main">
         <header className="topbar">
           <div className="user">
-            {scopeText && <span className="mini" title={scopeText}>{scopeText}</span>}
+            <span className="avatar">{initials}</span>
             <span className="user-id">
               <b>{displayName}</b>
               {session.email && <small>{session.email}</small>}
             </span>
+            {scopeText && <span className="mini" title={scopeText}>{scopeText}</span>}
             <span className="role-pill">{ROLE_LABEL[session.role]}</span>
-            <span className="avatar">{initials}</span>
           </div>
           <div className="crumb">
             {current?.[2] || ''}
