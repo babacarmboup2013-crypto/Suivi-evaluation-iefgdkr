@@ -122,10 +122,6 @@ export default function Shell() {
 
       <div className="main">
         <header className="topbar">
-          <div className="crumb">
-            {current?.[2] || ''}
-            <small>Suivi-évaluation IGDKR · CM2 APC</small>
-          </div>
           <div className="user">
             {scopeText && <span className="mini" title={scopeText}>{scopeText}</span>}
             <span className="user-id">
@@ -134,6 +130,10 @@ export default function Shell() {
             </span>
             <span className="role-pill">{ROLE_LABEL[session.role]}</span>
             <span className="avatar">{initials}</span>
+          </div>
+          <div className="crumb">
+            {current?.[2] || ''}
+            <small>Suivi-évaluation IGDKR · CM2 APC</small>
           </div>
         </header>
         <main className="content"><View /></main>
