@@ -16,6 +16,7 @@ import StudentsView from '../views/StudentsView'
 import GradesView from '../views/GradesView'
 import ExportsView from '../views/ExportsView'
 import CellsView from '../views/CellsView'
+import PwaInstall from './PwaInstall'
 
 const VIEWS = {
   dashboard: DashboardView,
@@ -116,6 +117,7 @@ export default function Shell() {
         ))}
 
         <div className="nav-label">Compte</div>
+        <PwaInstall />
         <button className="nav-btn" title="Mot de passe" onClick={() => setPwOpen(true)}>
           <span className="nav-icon"><i className="bx bx-lock-alt" /></span>Mot de passe
         </button>

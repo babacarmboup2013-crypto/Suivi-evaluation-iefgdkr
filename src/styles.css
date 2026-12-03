@@ -1255,3 +1255,11 @@ tbody tr:hover { background: var(--soft); }
   .pv-sheet input, .pv-sheet textarea, .pv-sheet select { border: none !important; background: transparent !important; padding-left: 0; padding-right: 0; box-shadow: none !important; }
   .pv-sheet .field > span { font-weight: 700; color: #111827; }
 }
+
+/* ======================= Installation (PWA) ======================= */
+.install-help { font-size: 13px; line-height: 1.6; color: var(--ink); }
+.install-help p { margin: 0 0 10px; }
+.install-help ol { margin: 0 0 12px; padding-left: 20px; }
+.install-help li { margin-bottom: 6px; }
+.install-help b { color: var(--navy); }
+.install-note { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--soft); color: var(--mut); font-size: 12px; }

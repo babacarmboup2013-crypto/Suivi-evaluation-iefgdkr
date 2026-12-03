@@ -103,7 +103,7 @@ export function LineChart({ labels, series }) {
   )
 }
 
-export function Modal({ title, children, onClose, onConfirm, confirmLabel = 'Enregistrer' }) {
+export function Modal({ title, children, onClose, onConfirm, confirmLabel = 'Enregistrer', hideCancel = false }) {
   const handleConfirm = () => {
     if (!onConfirm) { onClose(); return }
     Promise.resolve(onConfirm())
@@ -116,7 +116,7 @@ export function Modal({ title, children, onClose, onConfirm, confirmLabel = 'Enr
         <div className="modal-head">{title}</div>
         <div className="modal-body">{children}</div>
         <div className="modal-foot">
-          <button className="btn" onClick={onClose}>Annuler</button>
+          {!hideCancel && <button className="btn" onClick={onClose}>Annuler</button>}
           {onConfirm && <button className="btn primary" onClick={handleConfirm}>{confirmLabel}</button>}
         </div>
       </div>
