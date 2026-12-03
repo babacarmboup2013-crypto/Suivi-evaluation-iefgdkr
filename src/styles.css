@@ -861,6 +861,15 @@ tbody tr:hover { background: var(--soft); }
   background: var(--navy); color: #fff;
   border-radius: 8px; font-size: 11px;
 }
+#app .user-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#app .user-id b {
+  font-size: 12.5px; font-weight: 700; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#app .user-id small {
+  font-size: 10.5px; color: var(--mut);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 
 /* ---------- Titres de page ---------- */
 #app .content { padding: 26px 28px 44px; }

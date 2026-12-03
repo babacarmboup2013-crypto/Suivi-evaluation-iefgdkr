@@ -128,6 +128,10 @@ export default function Shell() {
           </div>
           <div className="user">
             {scopeText && <span className="mini" title={scopeText}>{scopeText}</span>}
+            <span className="user-id">
+              <b>{displayName}</b>
+              {session.email && <small>{session.email}</small>}
+            </span>
             <span className="role-pill">{ROLE_LABEL[session.role]}</span>
             <span className="avatar">{initials}</span>
           </div>
