@@ -1150,6 +1150,7 @@ tbody tr:hover { background: var(--soft); }
 
 /* ======================= Impression ======================= */
 @media print {
+  @page { size: landscape; margin: 12mm; }
   body { background: #fff; font-size: 11px; }
   .sidebar, .topbar, .no-print, .tabs, .btn, #toast, .app-foot { display: none !important; }
   .content { padding: 0; max-width: none; }
