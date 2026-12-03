@@ -135,13 +135,22 @@ export default function CellsView() {
     setCellForm({ name: cell.name || '', district: cell.district || '', responsable: cell.responsable || '' })
     setEditCell(cell.id)
   }
+  const openNewCell = () => {
+    setCellForm({ name: '', district: '', responsable: '' })
+    setEditCell('new')
+  }
   const saveCell = () => {
     if (!cellForm.name.trim()) { toast('Nom de la cellule obligatoire', 'err'); return false }
     updateDB((d) => {
-      const c = (d.cells || []).find((x) => x.id === editCell)
-      if (c) { c.name = cellForm.name.trim(); c.district = cellForm.district; c.responsable = cellForm.responsable.trim() }
+      if (!d.cells) d.cells = []
+      if (editCell === 'new') {
+        d.cells.push({ id: uid(), name: cellForm.name.trim(), district: cellForm.district, responsable: cellForm.responsable.trim() })
+      } else {
+        const c = d.cells.find((x) => x.id === editCell)
+        if (c) { c.name = cellForm.name.trim(); c.district = cellForm.district; c.responsable = cellForm.responsable.trim() }
+      }
     })
-    toast('Cellule mise à jour', 'ok')
+    toast(editCell === 'new' ? 'Cellule créée' : 'Cellule mise à jour', 'ok')
   }
 
   const addPoint = () => setPV({ points: [...(pv?.points || []), emptyPoint()] })
@@ -163,7 +172,7 @@ export default function CellsView() {
       </p>
 
       {!isCell && (
-        <Card title={`Cellules (${cells.length})`} icon="bx-group" tone="indigo">
+        <Card title={`Cellules (${cells.length})`} icon="bx-group" tone="indigo" actions={canManage ? <button className="btn primary" onClick={openNewCell}>+ Ajouter une cellule</button> : null}>
           <div className="grid-4 form-row" style={{ marginBottom: 10 }}>
             <label className="field"><span>Recherche</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cellule, district, responsable..." /></label>
             <label className="field"><span>Mois du PV</span>
@@ -313,7 +322,7 @@ export default function CellsView() {
       )}
 
       {editCell && (
-        <Modal title="Modifier la cellule CAP" onClose={() => setEditCell(null)} onConfirm={saveCell}>
+        <Modal title={editCell === 'new' ? 'Ajouter une cellule CAP' : 'Modifier la cellule CAP'} onClose={() => setEditCell(null)} onConfirm={saveCell}>
           <label className="field"><span>Nom de la cellule</span><input value={cellForm.name} onChange={(e) => setCellForm({ ...cellForm, name: e.target.value })} /></label>
           <label className="field"><span>District</span>
             <select value={cellForm.district} onChange={(e) => setCellForm({ ...cellForm, district: e.target.value })}>
