@@ -315,6 +315,7 @@ export default function CellsView() {
       {isCell && !selected && <Card title="Ma cellule CAP"><div className="empty">Aucune cellule rattachée à votre compte. Contactez un administrateur.</div></Card>}
       {selected && pv && (
         <Card
+          className="pv-card"
           title={`PV de séance — ${selected.name}`}
           icon="bx-file-blank"
           tone="blue"

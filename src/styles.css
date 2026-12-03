@@ -1247,8 +1247,11 @@ tbody tr:hover { background: var(--soft); }
 .pv-sheet textarea { width: 100%; resize: vertical; }
 .pv-sheet .field { margin-bottom: 10px; }
 @media print {
-  .cells-page .card:first-of-type { display: none !important; }
+  .cells-page > h1, .cells-page > .sub { display: none !important; }
+  .cells-page .card:not(.pv-card) { display: none !important; }
   .cells-page .no-print { display: none !important; }
+  .pv-card { border: none !important; box-shadow: none !important; padding: 0 !important; }
+  .pv-card .card-head { display: none !important; }
   .pv-sheet input, .pv-sheet textarea, .pv-sheet select { border: none !important; background: transparent !important; padding-left: 0; padding-right: 0; box-shadow: none !important; }
   .pv-sheet .field > span { font-weight: 700; color: #111827; }
 }
