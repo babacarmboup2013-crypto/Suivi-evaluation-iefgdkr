@@ -10,7 +10,7 @@ import {
   parseRole, userDistricts,
 } from '../lib/access'
 
-const blank = { name: '', email: '', phone: '', password: '', role: 'operator', schoolId: '', districts: [] }
+const blank = { name: '', email: '', phone: '', genre: 'M', password: '', role: 'operator', schoolId: '', districts: [] }
 
 const roleTone = (role) => {
   if (role === 'principal') return 'ok'
@@ -77,6 +77,7 @@ export default function UsersView() {
       name: f.name.trim() || f.email.trim().toLowerCase(),
       email: f.email.trim().toLowerCase(),
       phone: f.phone.trim(),
+      genre: f.genre === 'F' ? 'F' : 'M',
       role: f.role,
       schoolId,
       districts,
@@ -120,6 +121,7 @@ export default function UsersView() {
       name: u.name || '',
       email: u.email || u.username || '',
       phone: u.phone || '',
+      genre: u.genre || 'M',
       password: '',
       role: u.role,
       schoolId: u.schoolId || '',
@@ -181,11 +183,11 @@ export default function UsersView() {
 
   const exportCSV = () => {
     downloadFile('utilisateurs.csv', toCSV([
-      ['Nom', 'Email', 'Telephone', 'Role', 'Ecole', 'Districts', 'Identifiant'],
+      ['Nom', 'Email', 'Telephone', 'Genre', 'Role', 'Ecole', 'Districts', 'Identifiant'],
       ...db.users.map((user) => {
         const u = normalizeUser(user)
         return [
-          u.name || '', u.email || '', u.phone || '', ROLE_LABEL[u.role] || u.role,
+          u.name || '', u.email || '', u.phone || '', u.genre === 'F' ? 'F' : 'M', ROLE_LABEL[u.role] || u.role,
           u.schoolId ? schoolById(db, u.schoolId)?.name || '' : '',
           userDistricts(u).join('|'), u.id,
         ]
@@ -195,10 +197,10 @@ export default function UsersView() {
 
   const templateCSV = () => {
     downloadFile('modele_import_utilisateurs.csv', toCSV([
-      ['Nom', 'Email', 'Telephone', 'Role', 'Ecole', 'Districts', 'MotDePasse'],
-      ['Awa FALL', 'awa.fall@education.sn', '77 123 45 67', 'Directeur d’école', 'EE LIBERTE 1', '', 'admin2026'],
-      ['Moussa BA', 'moussa.ba@education.sn', '76 234 56 78', 'Administrateur', '', 'HLM|HANN BEL AIR', 'admin2026'],
-      ['Ndiaye SOW', 'ndiaye.sow@education.sn', '70 345 67 89', 'Opérateur de saisie', 'EE LIBERTE 6A', '', 'admin2026'],
+      ['Nom', 'Email', 'Telephone', 'Genre', 'Role', 'Ecole', 'Districts', 'MotDePasse'],
+      ['Awa FALL', 'awa.fall@education.sn', '77 123 45 67', 'F', 'Directeur d’école', 'EE LIBERTE 1', '', 'admin2026'],
+      ['Moussa BA', 'moussa.ba@education.sn', '76 234 56 78', 'M', 'Administrateur', '', 'HLM|HANN BEL AIR', 'admin2026'],
+      ['Ndiaye SOW', 'ndiaye.sow@education.sn', '70 345 67 89', 'F', 'Opérateur de saisie', 'EE LIBERTE 6A', '', 'admin2026'],
     ]), 'text/csv;charset=utf-8')
   }
 
@@ -225,6 +227,8 @@ export default function UsersView() {
     if (!lines.length) { toast('Fichier vide', 'err'); return }
     const first = splitLine(lines[0])
     const hasHeader = /^(nom|name)$/i.test(first[0] || '') || /email/i.test(first[1] || '')
+    const header = hasHeader ? first.map((h) => String(h || '').trim().toLowerCase()) : []
+    const hasGenre = header.includes('genre') || header.includes('sexe')
     const rows = lines.slice(hasHeader ? 1 : 0)
     const known = new Set(db.users.map((u) => (u.email || u.username || '').toLowerCase()))
     const created = []
@@ -234,9 +238,12 @@ export default function UsersView() {
       const lineNo = i + (hasHeader ? 2 : 1)
       const p = splitLine(rows[i])
       if (!p.some(Boolean)) continue
-      const [name, email, phone, roleRaw, schoolRaw, districtsRaw, password] = p
+      const [name, email, phone, genreRaw, roleRaw, schoolRaw, districtsRaw, password] = hasGenre
+        ? p
+        : [p[0], p[1], p[2], 'M', p[3], p[4], p[5], p[6]]
       const mail = String(email || '').trim().toLowerCase()
       const role = parseRole(roleRaw)
+      const genre = String(genreRaw || '').trim().toUpperCase() === 'F' ? 'F' : 'M'
       if (!String(name || '').trim()) { errors.push(`ligne ${lineNo} : nom manquant`); continue }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { errors.push(`ligne ${lineNo} : email invalide`); continue }
       if (known.has(mail)) { errors.push(`ligne ${lineNo} : email déjà utilisé`); continue }
@@ -266,6 +273,7 @@ export default function UsersView() {
         name: String(name).trim(),
         email: mail,
         phone: String(phone).trim(),
+        genre,
         role,
         schoolId,
         districts,
@@ -307,6 +315,13 @@ export default function UsersView() {
           <label className="field"><span>Nom complet</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Prénom et nom" /></label>
           <label className="field"><span>Email professionnel</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="prenom.nom@education.sn" /></label>
           <label className="field"><span>Téléphone</span><input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="77 123 45 67" /></label>
+          <label className="field">
+            <span>Genre</span>
+            <select value={form.genre} onChange={(e) => setForm({ ...form, genre: e.target.value })}>
+              <option value="M">Homme</option>
+              <option value="F">Femme</option>
+            </select>
+          </label>
           <label className="field"><span>Mot de passe</span><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Mot de passe initial" /></label>
           <label className="field">
             <span>Rôle</span>
@@ -382,7 +397,15 @@ export default function UsersView() {
             <label className="field"><span>Nom</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
             <label className="field"><span>Téléphone</span><input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
           </div>
-          <label className="field"><span>Email</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+          <div className="grid-2">
+            <label className="field"><span>Email</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+            <label className="field"><span>Genre</span>
+              <select value={form.genre || 'M'} onChange={(e) => setForm({ ...form, genre: e.target.value })}>
+                <option value="M">Homme</option>
+                <option value="F">Femme</option>
+              </select>
+            </label>
+          </div>
           <label className="field"><span>Mot de passe (laisser vide pour conserver)</span><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Inchangé si vide" /></label>
           <label className="field"><span>Rôle</span>
             <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, schoolId: '', districts: [] })}>

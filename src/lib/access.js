@@ -52,6 +52,7 @@ export function normalizeUser(user) {
     ...user,
     role,
     phone: user.phone || '',
+    genre: user.genre === 'F' ? 'F' : 'M',
     schoolId: scoped ? userSchoolId(user) : null,
     districts: role === 'admin' || role === 'principal' ? userDistricts(user) : [],
   }
@@ -65,6 +66,7 @@ export function sessionFromUser(user) {
     email: u.email || u.username || '',
     name: u.name || '',
     phone: u.phone || '',
+    genre: u.genre === 'F' ? 'F' : 'M',
     schoolId: u.schoolId || null,
     districts: u.districts || [],
     scope: u.scope || 'all',

@@ -60,7 +60,8 @@ export default function Shell() {
     ? (session.districts?.length ? session.districts.join(' · ') : 'Tous les districts')
     : (session.role === 'super' || session.role === 'principal' ? 'Tous les districts' : ''))
   const displayName = session.name || session.email || session.username || 'Compte'
-  const initials = String(displayName).slice(0, 2).toUpperCase()
+  const genre = session.genre === 'F' ? 'F' : 'M'
+  const avatarIcon = genre === 'F' ? 'bx-female' : 'bx-male'
 
   const changePassword = async () => {
     const currentPassword = session.role === 'super'
@@ -92,7 +93,7 @@ export default function Shell() {
         </div>
 
         <div className="sidebar-user">
-          <span className="avatar">{initials}</span>
+          <span className="avatar" aria-label={genre === 'F' ? 'Femme' : 'Homme'}><i className={`bx ${avatarIcon}`} /></span>
           <div className="sidebar-user-info">
             <b>{displayName}</b>
             <small>{ROLE_LABEL[session.role]}</small>
