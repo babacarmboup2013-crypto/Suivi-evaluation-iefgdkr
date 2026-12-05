@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
-import { Card, FileButton, Kpi, Modal } from '../components/ui'
+import { Badge, Card, FileButton, Kpi, Modal } from '../components/ui'
 import { DISTRICTS, MONTHS, SCHOOLS_40, TESTS, schoolSeedId } from '../lib/constants'
 import { uid, toCSV, downloadFile, studentDisplayName } from '../lib/utils'
 import { band, genderCounts, recScore, schoolMonthAvg, studentsOf, testData, testStats, visibleSchools } from '../lib/compute'
@@ -93,6 +93,7 @@ export default function SchoolsView() {
   const [q, setQ] = useState('')
   const [district, setDistrict] = useState('')
   const [dragOver, setDragOver] = useState(null)
+  const [staffFilter, setStaffFilter] = useState('both')
 
   if (!isGlobalRole(session.role)) {
     return <div className="card"><div className="empty">Cette section est réservée aux administrateurs.</div></div>
@@ -221,6 +222,48 @@ export default function SchoolsView() {
     return true
   })
 
+  // Répertoire du superadmin : couverture des écoles en comptes directeur et
+  // opérateur de saisie. Les comptes sont les utilisateurs rattachés à l'école.
+  const isSuper = session.role === 'super'
+  const staffed = schools.map((s) => ({
+    school: s,
+    director: directorOf(db, s.id),
+    operator: operatorOf(db, s.id),
+  }))
+  const missingBoth = staffed.filter((r) => !r.director && !r.operator)
+  const missingDirector = staffed.filter((r) => !r.director)
+  const missingOperator = staffed.filter((r) => !r.operator)
+  const missingAny = staffed.filter((r) => !r.director || !r.operator)
+  const missingSource = staffFilter === 'director'
+    ? missingDirector
+    : staffFilter === 'operator'
+      ? missingOperator
+      : staffFilter === 'any'
+        ? missingAny
+        : missingBoth
+  const missingList = missingSource.slice().sort((a, b) => {
+    const da = a.school.district ?? a.school.zone ?? ''
+    const dbDist = b.school.district ?? b.school.zone ?? ''
+    return da.localeCompare(dbDist, 'fr') || a.school.name.localeCompare(b.school.name, 'fr')
+  })
+  const directorAccounts = db.users.filter((u) => u.role === 'director')
+  const operatorAccounts = db.users.filter((u) => u.role === 'operator')
+  const linkedDirectors = staffed.filter((r) => r.director).length
+  const linkedOperators = staffed.filter((r) => r.operator).length
+
+  const exportMissing = () => {
+    downloadFile('ecoles_sans_encadrement.csv', toCSV([
+      ['Nom', 'District', 'Directeur', 'Operateur de saisie', 'Manque'],
+      ...missingList.map(({ school, director, operator }) => [
+        school.name,
+        school.district ?? school.zone ?? '',
+        director ? director.name : '',
+        operator ? operator.name : '',
+        !director && !operator ? 'Directeur + operateur' : !director ? 'Directeur' : 'Operateur',
+      ]),
+    ]), 'text/csv;charset=utf-8')
+  }
+
   return (
     <>
       <h1>Écoles</h1>
@@ -273,6 +316,105 @@ export default function SchoolsView() {
           })}
         </div>
       </Card>
+
+      {isSuper && (
+        <Card
+          title={`Répertoire du superadmin — écoles sans encadrement (${missingList.length})`}
+          icon="bx-list-check"
+          tone="amber"
+          actions={<button className="btn" onClick={exportMissing}>⬇ Export CSV</button>}
+        >
+          <p className="mini" style={{ marginTop: 0 }}>
+            Écoles qui n’ont pas de compte directeur et/ou de compte opérateur de saisie.
+            Un directeur et un opérateur sont nécessaires pour la saisie et le suivi pédagogique.
+          </p>
+          <div className="grid-4" style={{ marginBottom: 12 }}>
+            <Kpi label="Écoles suivies" value={schools.length} hint="Périmètre du dispositif" icon="bx-buildings" />
+            <Kpi
+              label="Directeurs inscrits"
+              value={directorAccounts.length}
+              hint={`${linkedDirectors} école(s) couverte(s)`}
+              tone="teal"
+              icon="bx-user"
+            />
+            <Kpi
+              label="Opérateurs inscrits"
+              value={operatorAccounts.length}
+              hint={`${linkedOperators} école(s) couverte(s)`}
+              tone="indigo"
+              icon="bx-user-check"
+            />
+            <Kpi
+              label="Écoles sans les deux"
+              value={missingBoth.length}
+              hint={missingBoth.length ? 'À doter en priorité' : 'Toutes les écoles sont dotées'}
+              tone={missingBoth.length ? 'rose' : 'teal'}
+              icon="bx-error-circle"
+            />
+          </div>
+          <div className="row" style={{ marginBottom: 10, flexWrap: 'wrap' }}>
+            <button className={`btn sm ${staffFilter === 'both' ? 'primary' : ''}`} onClick={() => setStaffFilter('both')}>
+              Sans les deux ({missingBoth.length})
+            </button>
+            <button className={`btn sm ${staffFilter === 'director' ? 'primary' : ''}`} onClick={() => setStaffFilter('director')}>
+              Sans directeur ({missingDirector.length})
+            </button>
+            <button className={`btn sm ${staffFilter === 'operator' ? 'primary' : ''}`} onClick={() => setStaffFilter('operator')}>
+              Sans opérateur ({missingOperator.length})
+            </button>
+            <button className={`btn sm ${staffFilter === 'any' ? 'primary' : ''}`} onClick={() => setStaffFilter('any')}>
+              Au moins un manquant ({missingAny.length})
+            </button>
+          </div>
+          {missingList.length ? (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>École</th>
+                    <th>District</th>
+                    <th>Directeur</th>
+                    <th>Opérateur de saisie</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {missingList.map(({ school, director, operator }, i) => (
+                    <tr key={school.id}>
+                      <td className="mini">{i + 1}</td>
+                      <td>
+                        <b>{school.name}</b>
+                        {school.director && !director && <div className="mini">Nom saisi : {school.director}</div>}
+                      </td>
+                      <td>{school.district ?? school.zone ?? '—'}</td>
+                      <td>
+                        {director
+                          ? <Badge tone="ok">{director.name}</Badge>
+                          : <Badge tone="danger">Compte manquant</Badge>}
+                      </td>
+                      <td>
+                        {operator
+                          ? <Badge tone="ok">{operator.name}</Badge>
+                          : <Badge tone="danger">Compte manquant</Badge>}
+                      </td>
+                      <td className="nowrap">
+                        <button className="btn sm" onClick={() => setView('users')}>Gérer les comptes</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="empty">
+              {staffFilter === 'both'
+                ? 'Toutes les écoles ont au moins un directeur ou un opérateur de saisie.'
+                : 'Aucune école ne correspond à ce filtre.'}
+            </div>
+          )}
+        </Card>
+      )}
 
       <Card title={`Liste des écoles (${filtered.length}/${schools.length})`} actions={
         <>
