@@ -60,6 +60,17 @@ export function studentDisplayName(st) {
   return st.name || ''
 }
 
+// Clé de comparaison des noms (accents, casse, ponctuation et espaces ignorés).
+export function normalizeName(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export function studentInitials(st) {
   const first = (st?.prenom || st?.name || '?').trim()[0] || '?'
   const last = (st?.nom || '').trim()[0] || (st?.name || ' ').trim().split(/\s+/).pop()?.[0] || ''

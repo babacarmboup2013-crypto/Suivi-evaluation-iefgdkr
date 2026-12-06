@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
-import { Card, FileButton, Modal } from '../components/ui'
+import { Badge, Card, FileButton, Kpi, Modal } from '../components/ui'
 import { BUREAUX, BUREAU_LABEL, DISTRICTS, ROLE_LABEL } from '../lib/constants'
-import { downloadFile, toCSV, uid } from '../lib/utils'
+import { downloadFile, normalizeName, studentDisplayName, toCSV, uid } from '../lib/utils'
 import { hashPassword } from '../lib/crypto'
 import { schoolById } from '../lib/compute'
 import {
@@ -68,6 +68,7 @@ export default function UsersView() {
   const [modal, setModal] = useState(null)
   const [q, setQ] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
+  const [duplicateToRemove, setDuplicateToRemove] = useState(null)
 
   const allowed = creatableRoles(session.role)
 
@@ -215,6 +216,53 @@ export default function UsersView() {
     }
     return true
   })
+
+  // Séparation comptes / candidats : on repère uniquement les noms de
+  // candidats identiques à un compte (souvent ajoutés par erreur à l'import).
+  const isSuper = session.role === 'super'
+  const accountIndex = new Map()
+  db.users.forEach((user) => {
+    const key = normalizeName(user.name)
+    if (key && !accountIndex.has(key)) accountIndex.set(key, normalizeUser(user))
+  })
+  const candidateDuplicates = []
+  Object.entries(db.students || {}).forEach(([sid, list]) => {
+    (list || []).forEach((student) => {
+      const key = normalizeName(studentDisplayName(student))
+      const match = key ? accountIndex.get(key) : null
+      if (match) candidateDuplicates.push({ sid, student, match })
+    })
+  })
+  const roleCounts = { principal: 0, admin: 0, director: 0, operator: 0 }
+  db.users.forEach((user) => {
+    const role = normalizeUser(user).role
+    if (roleCounts[role] !== undefined) roleCounts[role] += 1
+  })
+  const totalCandidates = Object.values(db.students || {})
+    .reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0)
+
+  const exportDuplicates = () => {
+    downloadFile('comptes_presents_dans_candidats.csv', toCSV([
+      ['Candidat', 'Ecole', 'Date de naissance', 'Compte', 'Role'],
+      ...candidateDuplicates.map(({ sid, student, match }) => [
+        studentDisplayName(student),
+        schoolById(db, sid)?.name || sid,
+        student.naissance || '',
+        match.name || '',
+        ROLE_LABEL[match.role] || match.role,
+      ]),
+    ]), 'text/csv;charset=utf-8')
+  }
+
+  const removeDuplicate = () => {
+    if (!duplicateToRemove) return
+    const { sid, student } = duplicateToRemove
+    updateDB((d) => {
+      d.students[sid] = (d.students[sid] || []).filter((x) => x.id !== student.id)
+    })
+    toast('Retiré de la liste des candidats — le compte reste actif', 'ok')
+    setDuplicateToRemove(null)
+  }
 
   const exportCSV = () => {
     downloadFile('utilisateurs.csv', toCSV([
@@ -410,6 +458,72 @@ export default function UsersView() {
         </p>
       </Card>
 
+      {isSuper && (
+        <Card
+          title="Séparation comptes / candidats"
+          icon="bx-shield-quarter"
+          tone="teal"
+          actions={<button className="btn" onClick={exportDuplicates}>⬇ Export CSV</button>}
+        >
+          <p className="mini" style={{ marginTop: 0 }}>
+            Les comptes utilisateurs et les candidats sont deux listes distinctes : un compte ne doit
+            jamais figurer dans la liste des candidats. Cette vérification repère les noms identiques.
+          </p>
+          <div className="grid-4" style={{ marginBottom: 10 }}>
+            <Kpi label="Administrateurs principaux" value={roleCounts.principal} tone="indigo" icon="bx-user" />
+            <Kpi label="Administrateurs" value={roleCounts.admin} tone="blue" icon="bx-user-circle" />
+            <Kpi label="Directeurs d’école" value={roleCounts.director} tone="amber" icon="bx-buildings" />
+            <Kpi label="Opérateurs de saisie" value={roleCounts.operator} tone="teal" icon="bx-user-check" />
+          </div>
+          <p className="mini" style={{ marginBottom: 10 }}>
+            <b>{db.users.length}</b> compte(s) au total · <b>{totalCandidates}</b> candidat(s) inscrit(s).
+          </p>
+          {candidateDuplicates.length ? (
+            <>
+              <p className="note warn">
+                {candidateDuplicates.length} candidat(s) portent le même nom qu’un compte. S’il s’agit
+                du personnel, retirez-le de la liste des candidats ci-dessous.
+              </p>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Candidat</th>
+                      <th>École</th>
+                      <th>Naissance</th>
+                      <th>Compte correspondant</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {candidateDuplicates.map(({ sid, student, match }, i) => (
+                      <tr key={`${sid}-${student.id}`}>
+                        <td className="mini">{i + 1}</td>
+                        <td><b>{studentDisplayName(student)}</b></td>
+                        <td>{schoolById(db, sid)?.name || sid}</td>
+                        <td>{student.naissance || '—'}</td>
+                        <td>
+                          {match.name || '—'}{' '}
+                          <Badge tone={roleTone(match.role)}>{ROLE_LABEL[match.role] || match.role}</Badge>
+                        </td>
+                        <td className="nowrap">
+                          <button className="btn sm danger" onClick={() => setDuplicateToRemove({ sid, student, match })}>
+                            Retirer des candidats
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <div className="note ok">Aucun nom de compte ne figure dans la liste des candidats.</div>
+          )}
+        </Card>
+      )}
+
       <Card
         title={`Comptes existants (${filtered.length}/${db.users.length})`}
         actions={<button className="btn" onClick={exportCSV}>⬇ Export CSV</button>}
@@ -502,6 +616,22 @@ export default function UsersView() {
       {modal?.kind === 'delete' && (
         <Modal title="Supprimer l’accès" onClose={() => setModal(null)} onConfirm={remove} confirmLabel="Supprimer">
           <p>Supprimer ce compte ? L’utilisateur ne pourra plus se connecter.</p>
+        </Modal>
+      )}
+      {duplicateToRemove && (
+        <Modal
+          title="Retirer de la liste des candidats"
+          onClose={() => setDuplicateToRemove(null)}
+          onConfirm={removeDuplicate}
+          confirmLabel="Retirer"
+        >
+          <p>
+            <b>{studentDisplayName(duplicateToRemove.student)}</b> figure à la fois comme candidat et
+            comme compte utilisateur ({ROLE_LABEL[duplicateToRemove.match.role] || duplicateToRemove.match.role}).
+          </p>
+          <p className="mini">
+            Le retrait ne supprime pas le compte. Les notes éventuellement saisies restent archivées.
+          </p>
         </Modal>
       )}
     </>
