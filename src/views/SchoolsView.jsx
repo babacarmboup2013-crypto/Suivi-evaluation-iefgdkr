@@ -106,7 +106,10 @@ export default function SchoolsView() {
   const add = () => {
     if (!canManage) return
     if (!form.name.trim()) { toast('Le nom de l’école est obligatoire', 'err'); return }
-    updateDB((d) => d.schools.push({ id: uid(), name: form.name.trim(), district: form.district.trim(), director: form.director.trim() }))
+    updateDB((d) => d.schools.push({ id: uid(), name: form.name.trim(), district: form.district.trim(), director: form.director.trim() }), {
+      action: 'school.create',
+      detail: `${form.name.trim()} · ${form.district.trim() || 'district non défini'}`,
+    })
     setForm(empty)
     toast('École ajoutée', 'ok')
   }
@@ -122,11 +125,15 @@ export default function SchoolsView() {
     updateDB((d) => {
       const s = d.schools.find((x) => x.id === modal.id)
       if (s) { Object.assign(s, { name: form.name.trim(), district: form.district.trim(), director: form.director.trim() }); delete s.zone }
+    }, {
+      action: 'school.update',
+      detail: `${form.name.trim()} · ${form.district.trim() || 'district non défini'}`,
     })
     toast('École mise à jour', 'ok')
   }
 
   const remove = () => {
+    const removed = db.schools.find((x) => x.id === modal.id)
     updateDB((d) => {
       const id = modal.id
       d.schools = d.schools.filter((x) => x.id !== id)
@@ -134,6 +141,9 @@ export default function SchoolsView() {
       delete d.grades[id]
       delete d.locks[id]
       d.users = d.users.filter((u) => u.schoolId !== id)
+    }, {
+      action: 'school.delete',
+      detail: `${removed?.name || modal.id} · élèves, notes et comptes rattachés supprimés`,
     })
     toast('École supprimée', 'ok')
   }
@@ -148,6 +158,9 @@ export default function SchoolsView() {
           added += 1
         }
       })
+    }, {
+      action: 'school.init',
+      detail: `${added} école(s) réelle(s) ajoutée(s)`,
     })
     toast(added ? `${added} école(s) réelle(s) ajoutée(s)` : 'Les 40 écoles sont déjà enregistrées', added ? 'ok' : 'warn')
   }
@@ -171,7 +184,10 @@ export default function SchoolsView() {
       existing.add(p[0].toLowerCase())
       toAdd.push({ id: uid(), name: p[0], district: p[1] || '', director: p[2] || '' })
     })
-    if (toAdd.length) updateDB((d) => { d.schools.push(...toAdd) })
+    if (toAdd.length) updateDB((d) => { d.schools.push(...toAdd) }, {
+      action: 'school.import',
+      detail: `${toAdd.length} école(s) importée(s) par fichier CSV`,
+    })
     toast(`${toAdd.length} école(s) importée(s)`, 'ok')
   }
 
@@ -196,6 +212,9 @@ export default function SchoolsView() {
     updateDB((d) => {
       const s = d.schools.find((x) => x.id === schoolId)
       if (s) { s.district = targetDistrict; delete s.zone }
+    }, {
+      action: 'school.move',
+      detail: `${school.name} → ${targetDistrict || 'Non affecté'}`,
     })
     toast(`${school.name} → ${targetDistrict || 'Non affecté'}`, 'ok')
   }

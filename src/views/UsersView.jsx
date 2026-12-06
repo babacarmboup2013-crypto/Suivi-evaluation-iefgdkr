@@ -132,8 +132,12 @@ export default function UsersView() {
 
   const add = async () => {
     if (!validate(form, null)) return
+    const payload = payloadFor(form)
     const hashed = await hashPassword(form.password)
-    updateDB((d) => d.users.push({ id: uid(), password: hashed, ...payloadFor(form) }))
+    updateDB((d) => d.users.push({ id: uid(), password: hashed, ...payload }), {
+      action: 'account.create',
+      detail: `${payload.name || payload.email} · ${ROLE_LABEL[payload.role] || payload.role}`,
+    })
     setForm(blank)
     toast('Accès créé', 'ok')
   }
@@ -167,19 +171,29 @@ export default function UsersView() {
       toast('Vous ne pouvez pas modifier votre propre bureau', 'err'); return false
     }
     const hashed = form.password ? await hashPassword(form.password) : null
+    const payload = payloadFor(form)
     updateDB((d) => {
       const u = d.users.find((x) => x.id === editingId)
       if (!u) return
-      Object.assign(u, payloadFor(form))
+      Object.assign(u, payload)
       if (hashed) u.password = hashed
       delete u.username
+    }, {
+      action: 'account.update',
+      detail: `${payload.name || payload.email} · ${ROLE_LABEL[payload.role] || payload.role}`,
     })
     toast('Accès mis à jour', 'ok')
   }
 
   const remove = () => {
     if (modal.id === session.userId) { toast('Vous ne pouvez pas supprimer votre propre compte', 'err'); return false }
-    updateDB((d) => { d.users = d.users.filter((x) => x.id !== modal.id) })
+    const removed = db.users.find((x) => x.id === modal.id)
+    updateDB((d) => { d.users = d.users.filter((x) => x.id !== modal.id) }, {
+      action: 'account.delete',
+      detail: removed
+        ? `${removed.name || removed.email || removed.id} · ${ROLE_LABEL[normalizeUser(removed).role] || normalizeUser(removed).role}`
+        : 'Compte supprimé',
+    })
     toast('Compte supprimé', 'ok')
   }
 
@@ -256,9 +270,12 @@ export default function UsersView() {
 
   const removeDuplicate = () => {
     if (!duplicateToRemove) return
-    const { sid, student } = duplicateToRemove
+    const { sid, student, match } = duplicateToRemove
     updateDB((d) => {
       d.students[sid] = (d.students[sid] || []).filter((x) => x.id !== student.id)
+    }, {
+      action: 'account.cleanup',
+      detail: `Candidat ${studentDisplayName(student)} retiré de ${schoolById(db, sid)?.name || sid} — nom identique au compte ${match?.name || ''}`,
     })
     toast('Retiré de la liste des candidats — le compte reste actif', 'ok')
     setDuplicateToRemove(null)
@@ -379,7 +396,10 @@ export default function UsersView() {
       known.add(mail)
     }
 
-    if (created.length) updateDB((d) => d.users.push(...created))
+    if (created.length) updateDB((d) => d.users.push(...created), {
+      action: 'account.import',
+      detail: `${created.length} compte(s) importé(s) par fichier CSV`,
+    })
     if (created.length) toast(`${created.length} compte(s) importé(s) — mot de passe « admin2026 » si la colonne est vide`, 'ok')
     if (errors.length) toast(`${errors.length} ligne(s) ignorée(s) : ${errors.slice(0, 2).join(' • ')}`, 'err')
     if (!created.length && !errors.length) toast('Aucun compte à importer', 'warn')

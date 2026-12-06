@@ -1,6 +1,7 @@
 import { deepClone, isObj, mergeInto } from './utils'
 import { hashDBPasswords } from './crypto'
 import { getSupabase, isRemoteEnabled } from './supabase'
+import { JOURNAL_LIMIT, sortJournal } from './journal'
 
 const TABLE = 'app_state'
 const ROW_ID = 'main'
@@ -36,6 +37,7 @@ export function hasMeaningfulLocalData(db) {
     || Object.keys(db.students || {}).length
     || Object.keys(db.grades || {}).length
     || Object.keys(db.locks || {}).length
+    || (db.journal || []).length
   )
 }
 
@@ -62,6 +64,7 @@ export function mergeStates(local, remote) {
   fresh.students = mergeObjectTrees(local.students || {}, remote.students || {})
   fresh.grades = mergeObjectTrees(local.grades || {}, remote.grades || {})
   fresh.locks = mergeObjectTrees(local.locks || {}, remote.locks || {})
+  fresh.journal = sortJournal(mergeById(local.journal || [], remote.journal || [])).slice(0, JOURNAL_LIMIT)
   fresh.thresholds = { ...(remote.thresholds || {}), ...(local.thresholds || {}) }
   fresh.bands = { ...(remote.bands || {}), ...(local.bands || {}) }
   fresh.totalThreshold = remote.totalThreshold ?? local.totalThreshold

@@ -17,6 +17,7 @@ import StudentsView from '../views/StudentsView'
 import GradesView from '../views/GradesView'
 import ExportsView from '../views/ExportsView'
 import CellsView from '../views/CellsView'
+import JournalView from '../views/JournalView'
 import PwaInstall from './PwaInstall'
 
 const VIEWS = {
@@ -34,6 +35,7 @@ const VIEWS = {
   exports: ExportsView,
   cells: CellsView,
   mypv: CellsView,
+  journal: JournalView,
 }
 
 // Icônes Boxicons — même bibliothèque que l'interface du SIRH
@@ -52,6 +54,7 @@ const ICONS = {
   grades: 'bx-edit-alt',
   cells: 'bx-chalkboard',
   mypv: 'bx-file-blank',
+  journal: 'bx-history',
 }
 
 export default function Shell() {
@@ -86,7 +89,7 @@ export default function Shell() {
         const u = d.users.find((x) => x.id === session.userId)
         if (u) u.password = hashed
       }
-    })
+    }, { action: 'auth.password', detail: 'Mot de passe du compte modifié par l’utilisateur' })
     setPw({ old: '', next: '', confirm: '' })
     toast('Mot de passe modifié', 'ok')
   }

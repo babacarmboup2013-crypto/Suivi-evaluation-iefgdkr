@@ -6,7 +6,7 @@ import { recScore, recStatus, testStats, visibleSchools } from '../lib/compute'
 import { downloadFile, mergeInto, toCSV, studentDisplayName } from '../lib/utils'
 
 export default function ExportsView() {
-  const { db, session, updateDB, ui, setUI, toast } = useApp()
+  const { db, session, updateDB, ui, setUI, toast, logActivity } = useApp()
   const schools = visibleSchools(db, session)
   const [schoolId, setSchoolId] = useState(schools[0]?.id || '')
 
@@ -22,6 +22,7 @@ export default function ExportsView() {
       ])
     }))))
     downloadFile('notes_cm2_complet.csv', toCSV(rows), 'text/csv;charset=utf-8')
+    logActivity('data.export', 'Export de toutes les notes (CSV)')
   }
 
   const exportSupervisionCSV = () => {
@@ -32,6 +33,7 @@ export default function ExportsView() {
       ...TESTS.map((t) => { const c = testStats(db, s.id, month, t.k); return `${c.done}/${c.total}` }),
     ]))
     downloadFile(`supervision_${month}.csv`, toCSV(rows), 'text/csv;charset=utf-8')
+    logActivity('data.export', `Export de la supervision · ${month} (CSV)`)
   }
 
   const exportSchoolsCSV = () => {
@@ -39,16 +41,21 @@ export default function ExportsView() {
       ['Nom', 'District', 'Directeur', 'ID'],
       ...schools.map((s) => [s.name, s.district ?? s.zone ?? '', s.director, s.id]),
     ]), 'text/csv;charset=utf-8')
+    logActivity('data.export', 'Export de la liste des écoles (CSV)')
   }
 
   const exportFull = () => {
     downloadFile('cm2_backup_complete.json', JSON.stringify({ type: 'cm2-full', exported: new Date().toISOString(), data: db }, null, 2), 'application/json')
+    logActivity('data.export', 'Sauvegarde complète de la base (JSON)')
   }
 
   const mergeFile = (text, name) => {
     try {
       const parsed = JSON.parse(text)
-      if (parsed.type === 'cm2-full') updateDB((d) => mergeInto(d, parsed.data || parsed))
+      if (parsed.type === 'cm2-full') updateDB((d) => mergeInto(d, parsed.data || parsed), {
+        action: 'data.import',
+        detail: `Fusion complète depuis ${name || 'un fichier JSON'}`,
+      })
       else if (parsed.type === 'cm2-school') {
         updateDB((d) => {
           const sid = parsed.schoolId
@@ -56,6 +63,9 @@ export default function ExportsView() {
           mergeInto(d.students, { [sid]: parsed.students || [] })
           mergeInto(d.grades, { [sid]: parsed.grades || {} })
           mergeInto(d.locks, { [sid]: parsed.locks || {} })
+        }, {
+          action: 'data.import',
+          detail: `Fusion école ${parsed.school?.name || parsed.schoolId} depuis ${name || 'un fichier JSON'}`,
         })
       } else throw new Error('fichier non reconnu')
       toast(`Fusion effectuée : ${name}`, 'ok')

@@ -1263,3 +1263,11 @@ tbody tr:hover { background: var(--soft); }
 .install-help li { margin-bottom: 6px; }
 .install-help b { color: var(--navy); }
 .install-note { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--soft); color: var(--mut); font-size: 12px; }
+
+/* Journal d'activité */
+.journal-author { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.journal-author .badge { font-size: 10.5px; }
+.journal-action { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.journal-action i { font-size: 15px; color: var(--primary); }
+.journal-detail { min-width: 240px; max-width: 460px; white-space: normal; line-height: 1.45; }
+

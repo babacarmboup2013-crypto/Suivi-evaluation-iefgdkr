@@ -106,6 +106,7 @@ export default function CellsView() {
     const nextStatus = status || pv.status || 'draft'
     if (isCell && pv.status !== 'draft') { toast('PV déjà soumis. Contactez un administrateur pour modification.', 'warn'); return }
     if (!isCell && !canValidate && nextStatus === 'validated') { toast('Validation réservée aux administrateurs.', 'err'); return }
+    const statusLabel = PV_STATUS[nextStatus]?.label || nextStatus
     updateDB((d) => {
       if (!d.cellPVs) d.cellPVs = {}
       if (!d.cellPVs[selected.id]) d.cellPVs[selected.id] = {}
@@ -119,6 +120,9 @@ export default function CellsView() {
       }
       delete next._cellId
       d.cellPVs[selected.id][month] = next
+    }, {
+      action: nextStatus === 'submitted' ? 'cap.pv.submit' : nextStatus === 'validated' ? 'cap.pv.validate' : 'cap.pv.save',
+      detail: `${selected.name} · ${month} · ${statusLabel}`,
     })
     setDraft(null)
     toast(nextStatus === 'submitted' ? 'PV soumis' : nextStatus === 'validated' ? 'PV validé' : 'PV enregistré', 'ok')
@@ -129,6 +133,9 @@ export default function CellsView() {
     updateDB((d) => {
       const p = d.cellPVs?.[selected.id]?.[month]
       if (p) { p.status = 'draft'; p.validatedAt = null; p.validatedBy = ''; p.updatedAt = new Date().toISOString() }
+    }, {
+      action: 'cap.pv.reopen',
+      detail: `${selected.name} · ${month} · PV réouvert en brouillon`,
     })
     setDraft(null)
     toast('PV réouvert en brouillon', 'ok')
@@ -144,17 +151,21 @@ export default function CellsView() {
   }
   const init22 = () => {
     if (!canManage) return
-    let added = 0
+    const missing = CELLS_22.filter(([name]) => !(db.cells || []).some(
+      (c) => String(c.name || '').trim().toLowerCase() === name.toLowerCase(),
+    )).length
     updateDB((d) => {
       if (!d.cells) d.cells = []
       CELLS_22.forEach(([name, district], i) => {
         if (!d.cells.some((c) => String(c.name || '').trim().toLowerCase() === name.toLowerCase())) {
           d.cells.push({ id: cellSeedId(i), name, district, responsable: '', schoolIds: [] })
-          added += 1
         }
       })
+    }, {
+      action: 'cap.init',
+      detail: `${missing} cellule(s) ajoutée(s)`,
     })
-    toast(added ? `${added} cellule(s) ajoutée(s)` : 'Les 22 cellules sont déjà présentes', added ? 'ok' : 'warn')
+    toast(missing ? `${missing} cellule(s) ajoutée(s)` : 'Les 22 cellules sont déjà présentes', missing ? 'ok' : 'warn')
   }
   const saveCell = () => {
     if (!cellForm.name.trim()) { toast('Nom de la cellule obligatoire', 'err'); return false }
@@ -167,6 +178,9 @@ export default function CellsView() {
         const c = d.cells.find((x) => x.id === editCell)
         if (c) { c.name = cellForm.name.trim(); c.district = cellForm.district; c.responsable = cellForm.responsable.trim(); c.schoolIds = schoolIds }
       }
+    }, {
+      action: editCell === 'new' ? 'cap.create' : 'cap.update',
+      detail: `${cellForm.name.trim()} · ${cellForm.district || 'district non défini'}`,
     })
     toast(editCell === 'new' ? 'Cellule créée' : 'Cellule mise à jour', 'ok')
   }
@@ -183,6 +197,9 @@ export default function CellsView() {
           u.scope = 'all'
         }
       })
+    }, {
+      action: 'cap.delete',
+      detail: `${deleteCell.name} · PV et rattachements supprimés`,
     })
     if (selectedId === id) setSelectedId(null)
     if (draft && draft._cellId === id) setDraft(null)
@@ -192,6 +209,8 @@ export default function CellsView() {
 
   const moveSchoolToCell = (schoolId, targetCellId) => {
     if (!canManage) return
+    const school = (db.schools || []).find((s) => s.id === schoolId)
+    const cell = (db.cells || []).find((c) => c.id === targetCellId)
     updateDB((d) => {
       (d.cells || []).forEach((c) => {
         c.schoolIds = Array.isArray(c.schoolIds) ? c.schoolIds.filter((id) => id !== schoolId) : []
@@ -200,9 +219,10 @@ export default function CellsView() {
         const target = (d.cells || []).find((c) => c.id === targetCellId)
         if (target) { if (!Array.isArray(target.schoolIds)) target.schoolIds = []; target.schoolIds.push(schoolId) }
       }
+    }, {
+      action: 'cap.assign',
+      detail: `${school?.name || schoolId} → ${cell?.name || 'Non affectée'}`,
     })
-    const school = (db.schools || []).find((s) => s.id === schoolId)
-    const cell = (db.cells || []).find((c) => c.id === targetCellId)
     toast(school ? `${school.name} → ${cell ? cell.name : 'Non affectée'}` : 'École déplacée', 'ok')
   }
   const onDragStartSchool = (e, schoolId) => {

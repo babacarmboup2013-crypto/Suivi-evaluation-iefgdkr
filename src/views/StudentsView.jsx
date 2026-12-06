@@ -20,6 +20,9 @@ export default function StudentsView() {
     updateDB((d) => {
       d.students[sid] = d.students[sid] || []
       d.students[sid].push({ id: uid(), ...form, prenom: form.prenom.trim(), nom: form.nom.trim() })
+    }, {
+      action: 'student.create',
+      detail: `${studentDisplayName({ prenom: form.prenom, nom: form.nom }) || 'Élève'} · ${schoolById(db, sid)?.name || ''}`,
     })
     setForm(emptyStudent)
     toast('Élève ajouté', 'ok')
@@ -30,6 +33,9 @@ export default function StudentsView() {
     updateDB((d) => {
       d.students[sid] = d.students[sid] || []
       items.forEach((s) => d.students[sid].push({ id: uid(), prenom: s.prenom || '', nom: s.nom || '', genre: s.genre || '', naissance: s.naissance || '' }))
+    }, {
+      action: 'student.import',
+      detail: `${items.length} candidat(s) importé(s) · ${schoolById(db, sid)?.name || ''}`,
     })
     toast(`${items.length} élève(s) ajouté(s)`, 'ok')
   }
@@ -41,7 +47,10 @@ export default function StudentsView() {
   }
 
   const remove = () => {
-    updateDB((d) => { d.students[sid] = (d.students[sid] || []).filter((x) => x.id !== toDelete.id) })
+    updateDB((d) => { d.students[sid] = (d.students[sid] || []).filter((x) => x.id !== toDelete.id) }, {
+      action: 'student.delete',
+      detail: `${studentDisplayName(toDelete)} · ${schoolById(db, sid)?.name || ''}`,
+    })
     toast('Élève retiré', 'ok')
   }
 

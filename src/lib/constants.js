@@ -156,6 +156,7 @@ export const NAV = {
     ['synthesis', '🏫', 'Synthèse par école'],
     ['cells', '📋', 'Cellules CAP'],
     ['users', '👥', 'Utilisateurs'],
+    ['journal', '📜', 'Journal d’activité'],
     ['exports', '⇄', 'Exports & fusion'],
     ['factures', '📄', 'Fiches PDF'],
     ['settings', '⚙️', 'Paramètres'],

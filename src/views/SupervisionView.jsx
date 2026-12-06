@@ -26,20 +26,30 @@ export default function SupervisionView() {
 
   const toggleLock = (sid, test) => {
     const locked = isLocked(db, sid, month, test)
+    const school = (db.schools || []).find((s) => s.id === sid)
+    const testLabel = TESTS.find((t) => t.k === test)?.label || test
     updateDB((d) => {
       d.locks[sid] = d.locks[sid] || {}
       d.locks[sid][month] = d.locks[sid][month] || {}
       d.locks[sid][month][test] = !locked
+    }, {
+      action: locked ? 'grades.unlock' : 'grades.lock',
+      detail: `${school?.name || sid} · ${month} · ${testLabel}`,
     })
     toast(locked ? 'Saisie déverrouillée' : 'Saisie verrouillée', 'ok')
   }
 
   const validateTest = (sid, test) => {
     const c = testStats(db, sid, month, test)
+    const school = (db.schools || []).find((s) => s.id === sid)
+    const testLabel = TESTS.find((t) => t.k === test)?.label || test
     updateDB((d) => {
       d.locks[sid] = d.locks[sid] || {}
       d.locks[sid][month] = d.locks[sid][month] || {}
       d.locks[sid][month][test] = true
+    }, {
+      action: 'grades.validate',
+      detail: `${school?.name || sid} · ${month} · ${testLabel} — ${c.done}/${c.total} élève(s) noté(s)`,
     })
     if (c.done === 0) toast('Test verrouillé, mais aucune copie complète n’est encore notée', 'warn')
     else toast(`Saisie validée : ${c.done}/${c.total} élève(s) noté(s)`, 'ok')
@@ -58,7 +68,10 @@ export default function SupervisionView() {
   const mergeFile = (text, name) => {
     try {
       const parsed = JSON.parse(text)
-      if (parsed.type === 'cm2-full') updateDB((d) => mergeInto(d, parsed.data || parsed))
+      if (parsed.type === 'cm2-full') updateDB((d) => mergeInto(d, parsed.data || parsed), {
+        action: 'data.import',
+        detail: `Fusion complète depuis ${name || 'un fichier JSON'}`,
+      })
       else if (parsed.type === 'cm2-school') {
         updateDB((d) => {
           const sid = parsed.schoolId
@@ -66,6 +79,9 @@ export default function SupervisionView() {
           mergeInto(d.students, { [sid]: parsed.students || [] })
           mergeInto(d.grades, { [sid]: parsed.grades || {} })
           mergeInto(d.locks, { [sid]: parsed.locks || {} })
+        }, {
+          action: 'data.import',
+          detail: `Fusion école ${parsed.school?.name || parsed.schoolId} depuis ${name || 'un fichier JSON'}`,
         })
       } else throw new Error('fichier non reconnu')
       toast(`Fusion effectuée : ${name}`, 'ok')

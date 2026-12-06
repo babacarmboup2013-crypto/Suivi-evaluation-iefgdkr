@@ -3,6 +3,7 @@ import { DB_KEY } from '../lib/constants'
 import { navForSession } from '../lib/access'
 import { defaultDB, loadDB, loadSession, persistDB, persistSession } from '../lib/db'
 import { deepClone } from '../lib/utils'
+import { JOURNAL_LIMIT, makeJournalEntry } from '../lib/journal'
 import { isRemoteEnabled } from '../lib/supabase'
 import { hashDBPasswords } from '../lib/crypto'
 import { deleteRemoteState, fetchRemoteState, initialSync, mergeStates, pushRemoteState } from '../lib/remote'
@@ -31,6 +32,7 @@ export function AppProvider({ children }) {
     supSchool: null,
   })
   const dbRef = useRef(db)
+  const sessionRef = useRef(session)
   const timerRef = useRef(null)
   const mountedRef = useRef(true)
   const skipPushRef = useRef(false)
@@ -144,6 +146,7 @@ export function AppProvider({ children }) {
   }, [runInitialSync])
 
   useEffect(() => { dbRef.current = db }, [db])
+  useEffect(() => { sessionRef.current = session }, [session])
 
   const toast = useCallback((message, type = '') => {
     const id = Math.random().toString(36).slice(2)
@@ -151,36 +154,69 @@ export function AppProvider({ children }) {
     setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), 3200)
   }, [])
 
-  const updateDB = useCallback((mutator) => {
+  // Chaque écriture peut être journalisée en passant un méta { action, detail }.
+  // L'auteur est figé depuis la session courante au moment de l'action.
+  const updateDB = useCallback((mutator, meta) => {
     setDB((prev) => {
       const next = deepClone(prev)
-      mutator(next)
+      if (typeof mutator === 'function') mutator(next)
+      if (meta?.action) {
+        const entry = makeJournalEntry(
+          meta.who || sessionRef.current,
+          meta.action,
+          meta.detail,
+          meta,
+        )
+        next.journal = [entry, ...(Array.isArray(next.journal) ? next.journal : [])].slice(0, JOURNAL_LIMIT)
+      }
       return next
     })
   }, [])
+
+  const logActivity = useCallback((action, detail = '', meta = {}) => {
+    updateDB(null, { ...meta, action, detail })
+  }, [updateDB])
 
   const replaceDB = useCallback((next) => setDB(next), [])
 
   const login = useCallback((nextSession) => {
     persistSession(nextSession)
     setSessionState(nextSession)
+    sessionRef.current = nextSession
     setView(firstView(nextSession))
-  }, [])
+    updateDB(null, {
+      action: 'auth.login',
+      detail: `Connexion réussie · ${nextSession.name || nextSession.email || 'Compte'}`,
+      who: nextSession,
+    })
+  }, [updateDB])
 
   const logout = useCallback(() => {
+    const who = sessionRef.current
+    if (who) updateDB(null, { action: 'auth.logout', detail: 'Déconnexion du compte', who })
+    sessionRef.current = null
     persistSession(null)
     setSessionState(null)
     setView(null)
-  }, [])
+  }, [updateDB])
 
   const resetAll = useCallback(() => {
+    const who = sessionRef.current
     localStorage.removeItem(DB_KEY)
     persistSession(null)
     const fresh = defaultDB()
+    if (who) {
+      fresh.journal = [makeJournalEntry(
+        who,
+        'data.reset',
+        'Réinitialisation totale de la base : écoles, comptes, candidats et notes effacés',
+      )]
+    }
     skipPushRef.current = true
     lastPushedRef.current = ''
     setDB(fresh)
     dbRef.current = fresh
+    sessionRef.current = null
     setSessionState(null)
     setView(null)
     if (isRemoteEnabled) {
@@ -212,7 +248,7 @@ export function AppProvider({ children }) {
   }, [])
 
   const value = {
-    db, updateDB, replaceDB, session, login, logout, resetAll,
+    db, updateDB, replaceDB, session, login, logout, resetAll, logActivity,
     view, setView, ui, setUI, toast, toasts, sync, syncNow,
   }
 

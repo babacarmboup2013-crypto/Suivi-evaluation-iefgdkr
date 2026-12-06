@@ -70,6 +70,9 @@ export default function GradesView() {
       d.locks[sid] = d.locks[sid] || {}
       d.locks[sid][month] = d.locks[sid][month] || {}
       d.locks[sid][month][test] = true
+    }, {
+      action: 'grades.validate',
+      detail: `${schoolById(db, sid)?.name || sid} · ${month} · ${TESTS.find((t) => t.k === test)?.label || test} — saisie validée et verrouillée`,
     })
     setConfirmValidate(false)
     setShowReport(true)

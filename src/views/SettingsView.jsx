@@ -6,7 +6,7 @@ import { RUBRICS, TOTAL } from '../lib/constants'
 import { clamp, downloadFile, fmt, mergeInto, num } from '../lib/utils'
 
 export default function SettingsView() {
-  const { db, updateDB, replaceDB, resetAll, toast, sync, syncNow } = useApp()
+  const { db, updateDB, replaceDB, resetAll, toast, sync, syncNow, logActivity } = useApp()
   const [thresholds, setThresholds] = useState({ ...db.thresholds })
   const [totalThreshold, setTotalThreshold] = useState(db.totalThreshold)
   const [bands, setBands] = useState({ ...db.bands })
@@ -21,6 +21,9 @@ export default function SettingsView() {
         sat: clamp(num(bands.sat), 0, 100),
         max: clamp(num(bands.max), 0, 100),
       }
+    }, {
+      action: 'settings.update',
+      detail: 'Seuils de maîtrise et paliers qualitatifs modifiés',
     })
     toast('Seuils enregistrés', 'ok')
   }
@@ -29,6 +32,7 @@ export default function SettingsView() {
     downloadFile('cm2_backup_complete.json', JSON.stringify({
       type: 'cm2-full', exported: new Date().toISOString(), data: db,
     }, null, 2), 'application/json')
+    logActivity('data.export', 'Sauvegarde complète de la base (JSON) depuis les paramètres')
   }
 
   const importFull = (text) => {
@@ -36,7 +40,10 @@ export default function SettingsView() {
       const parsed = JSON.parse(text)
       const incoming = parsed.data || parsed
       if (!incoming || typeof incoming !== 'object') throw new Error('Format invalide')
-      updateDB((d) => mergeInto(d, incoming))
+      updateDB((d) => mergeInto(d, incoming), {
+        action: 'data.import',
+        detail: 'Restauration / fusion d’une sauvegarde JSON depuis les paramètres',
+      })
       toast('Données importées / fusionnées', 'ok')
     } catch (e) {
       toast(`Import impossible : ${e.message}`, 'err')
@@ -93,7 +100,7 @@ export default function SettingsView() {
               <span className="mini">
                 {sync.lastSync ? `Dernière synchro : ${sync.lastSync.toLocaleString('fr-FR')}` : 'Aucune synchro encore'}
               </span>
-              <button className="btn sm" onClick={() => syncNow()}>↻ Synchroniser maintenant</button>
+              <button className="btn sm" onClick={() => { syncNow(); logActivity('sync.manual', 'Synchronisation manuelle avec la base distante') }}>↻ Synchroniser maintenant</button>
             </div>
           )}
           {sync.status === 'error' && sync.error && <div className="note warn">Erreur : {sync.error}</div>}

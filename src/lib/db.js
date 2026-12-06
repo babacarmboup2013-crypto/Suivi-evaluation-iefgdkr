@@ -1,5 +1,6 @@
 import { CELLS_22, DB_KEY, RUBRICS, SCHOOLS_40, SESSION_KEY, cellSeedId, schoolSeedId } from './constants'
 import { normalizeUser, sessionFromUser } from './access'
+import { JOURNAL_LIMIT } from './journal'
 
 export function defaultDB() {
   const thresholds = {}
@@ -21,6 +22,7 @@ export function defaultDB() {
     grades: {},
     locks: {},
     cellPVs: {},
+    journal: [],
     meta: { created: new Date().toISOString() },
   }
 }
@@ -81,6 +83,7 @@ export function loadDB() {
       grades: migrateLegacyTests(saved.grades),
       locks: migrateLegacyTests(saved.locks),
       cellPVs: saved.cellPVs || {},
+      journal: Array.isArray(saved.journal) ? saved.journal.filter((e) => e && e.id).slice(0, JOURNAL_LIMIT) : [],
       schools,
       cells,
       users: (saved.users || []).map((u) => normalizeUser({ ...u, email: u.email || u.username || '' })),
