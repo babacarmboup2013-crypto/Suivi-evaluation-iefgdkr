@@ -63,6 +63,9 @@ export default function Shell() {
   const [pw, setPw] = useState({ old: '', next: '', confirm: '' })
 
   const links = navForSession(session)
+  // Le journal est rendu dans la section « Compte », juste avant la déconnexion.
+  const mainLinks = links.filter(([id]) => id !== 'journal')
+  const journalLink = links.find(([id]) => id === 'journal')
   const current = links.find((item) => item[0] === view) || links[0]
   // Une rubrique masquée ne peut pas être ouverte, même si l'état interne
   // contenait encore cette vue (changement de droits ou navigation directe).
@@ -120,7 +123,7 @@ export default function Shell() {
         </div>
 
         <div className="nav-label">Espace de travail</div>
-        {links.map(([id, icon, label]) => (
+        {mainLinks.map(([id, icon, label]) => (
           <button key={id} title={label} className={`nav-btn ${activeView === id ? 'active' : ''}`} onClick={() => { setUI((u) => ({ ...u, supSchool: null })); setView(id) }}>
             <span className="nav-icon"><i className={`bx ${ICONS[id] || 'bx-circle'}`} /></span>{label}
           </button>
@@ -131,6 +134,15 @@ export default function Shell() {
         <button className="nav-btn" title="Mot de passe" onClick={() => setPwOpen(true)}>
           <span className="nav-icon"><i className="bx bx-lock-alt" /></span>Mot de passe
         </button>
+        {journalLink && (
+          <button
+            className={`nav-btn ${activeView === 'journal' ? 'active' : ''}`}
+            title={journalLink[2]}
+            onClick={() => { setUI((u) => ({ ...u, supSchool: null })); setView('journal') }}
+          >
+            <span className="nav-icon"><i className={`bx ${ICONS.journal}`} /></span>{journalLink[2]}
+          </button>
+        )}
         <button className="nav-btn" title="Déconnexion" onClick={logout}>
           <span className="nav-icon"><i className="bx bx-log-out" /></span>Déconnexion
         </button>
