@@ -11,10 +11,11 @@ import { downloadFile, toCSV, studentDisplayName } from '../lib/utils'
 const testOf = (test) => TESTS.find((t) => t.k === test) || TESTS[TESTS.length - 1]
 
 export default function FacturesView() {
-  const { db, session, ui, setUI, toast } = useApp()
+  const { db, session, ui, toast } = useApp()
   const schools = visibleSchools(db, session)
   const isSchoolUser = session.role === 'director' || session.role === 'operator'
-  const [month, setMonth] = useState(ui.synMonth)
+  const [monthState, setMonth] = useState(ui.synMonth)
+  const month = isSchoolUser ? 'Décembre' : monthState
   const [test, setTest] = useState('ALL')
   const [entity, setEntity] = useState(isSchoolUser ? session.schoolId || '' : 'all')
 
@@ -96,9 +97,13 @@ export default function FacturesView() {
       <h1>Fiche de résultats — {entityName}</h1>
       <p className="sub">
         Mois de{' '}
-        <select value={month} onChange={(e) => setMonth(e.target.value)}>
-          {MONTHS.map((m) => <option key={m}>{m}</option>)}
-        </select>
+        {isSchoolUser ? (
+          <b>Décembre</b>
+        ) : (
+          <select value={month} onChange={(e) => setMonth(e.target.value)}>
+            {MONTHS.map((m) => <option key={m}>{m}</option>)}
+          </select>
+        )}
         {' '}· Test :{' '}
         <select value={test} onChange={(e) => setTest(e.target.value)}>
           <option value="ALL">Tous les tests (S1 à S4 · Grand Test)</option>

@@ -2,6 +2,7 @@ import { deepClone, isObj, mergeInto } from './utils'
 import { hashDBPasswords } from './crypto'
 import { getSupabase, isRemoteEnabled } from './supabase'
 import { JOURNAL_LIMIT, sortJournal } from './journal'
+import { migrateGradesToDecember } from './db'
 
 const TABLE = 'app_state'
 const ROW_ID = 'main'
@@ -64,13 +65,14 @@ export function mergeStates(local, remote) {
   fresh.students = mergeObjectTrees(local.students || {}, remote.students || {})
   fresh.grades = mergeObjectTrees(local.grades || {}, remote.grades || {})
   fresh.locks = mergeObjectTrees(local.locks || {}, remote.locks || {})
+  fresh.gradesBackup = { ...(local.gradesBackup || {}), ...(remote.gradesBackup || {}) }
   fresh.journal = sortJournal(mergeById(local.journal || [], remote.journal || [])).slice(0, JOURNAL_LIMIT)
   fresh.thresholds = { ...(remote.thresholds || {}), ...(local.thresholds || {}) }
   fresh.bands = { ...(remote.bands || {}), ...(local.bands || {}) }
   fresh.totalThreshold = remote.totalThreshold ?? local.totalThreshold
   if (isObj(local.meta) || isObj(remote.meta)) fresh.meta = { ...(remote.meta || {}), ...(local.meta || {}) }
   fresh.version = Math.max(Number(local.version || 0), Number(remote.version || 0), 2)
-  return fresh
+  return migrateGradesToDecember(fresh)
 }
 
 // Initial sync: remote is source of truth when present; if remote is empty,
@@ -79,14 +81,14 @@ export async function initialSync(localDb) {
   if (!isRemoteEnabled) return { db: localDb, mode: 'local', pushed: false, merged: false }
   const remote = await fetchRemoteState()
   if (!remote) {
-    const toPush = await hashDBPasswords(localDb)
+    const toPush = await hashDBPasswords(migrateGradesToDecember(deepClone(localDb)))
     await pushRemoteState(toPush)
     return { db: toPush, mode: 'remote', pushed: true, merged: false }
   }
   const localHasData = hasMeaningfulLocalData(localDb)
   const remoteHasData = hasMeaningfulLocalData(remote)
   if (localHasData && !remoteHasData) {
-    const toPush = await hashDBPasswords(localDb)
+    const toPush = await hashDBPasswords(migrateGradesToDecember(deepClone(localDb)))
     await pushRemoteState(toPush)
     return { db: toPush, mode: 'remote', pushed: true, merged: false }
   }
@@ -98,8 +100,9 @@ export async function initialSync(localDb) {
     return { db: toPush, mode: 'remote', pushed: true, merged: true }
   }
   // Remote has data (or both empty) - use remote, but hash any legacy passwords it contains.
-  const normalized = await hashDBPasswords(remote)
-  if (JSON.stringify(normalized) !== JSON.stringify(remote)) {
+  const remoteBefore = JSON.stringify(remote)
+  const normalized = await hashDBPasswords(migrateGradesToDecember(deepClone(remote)))
+  if (JSON.stringify(normalized) !== remoteBefore) {
     await pushRemoteState(normalized)
   }
   return { db: normalized, mode: 'remote', pushed: false, merged: false }

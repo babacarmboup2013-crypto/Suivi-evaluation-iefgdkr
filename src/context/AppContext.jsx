@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { DB_KEY } from '../lib/constants'
 import { navForSession } from '../lib/access'
-import { defaultDB, loadDB, loadSession, persistDB, persistSession } from '../lib/db'
+import { defaultDB, loadDB, loadSession, migrateGradesToDecember, persistDB, persistSession } from '../lib/db'
 import { deepClone } from '../lib/utils'
 import { JOURNAL_LIMIT, makeJournalEntry } from '../lib/journal'
 import { isRemoteEnabled } from '../lib/supabase'
@@ -24,10 +24,10 @@ export function AppProvider({ children }) {
     error: '',
   })
   const [ui, setUI] = useState({
-    month: 'Octobre',
+    month: 'Décembre',
     test: 'S1',
-    supMonth: 'Octobre',
-    synMonth: 'Octobre',
+    supMonth: 'Décembre',
+    synMonth: 'Décembre',
     synSchool: null,
     supSchool: null,
   })
@@ -134,10 +134,11 @@ export function AppProvider({ children }) {
       fetchRemoteState().then((remote) => {
         if (!remote || !mountedRef.current) return
         const remoteStr = JSON.stringify(remote)
-        if (remoteStr === JSON.stringify(dbRef.current)) return
-        skipPushRef.current = true
+        const migrated = migrateGradesToDecember(deepClone(remote))
+        if (JSON.stringify(migrated) === JSON.stringify(dbRef.current)) return
+        skipPushRef.current = false
         lastPushedRef.current = remoteStr
-        setDB(deepClone(remote))
+        setDB(migrated)
       }).catch(() => {})
     }
     const id = setInterval(poll, 20000)

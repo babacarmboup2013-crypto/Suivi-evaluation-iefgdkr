@@ -1,6 +1,7 @@
 import { CELLS_22, DB_KEY, RUBRICS, SCHOOLS_40, SESSION_KEY, cellSeedId, schoolSeedId } from './constants'
 import { normalizeUser, sessionFromUser } from './access'
 import { JOURNAL_LIMIT } from './journal'
+import { deepClone, isObj, uid } from './utils'
 
 export function defaultDB() {
   const thresholds = {}
@@ -41,6 +42,98 @@ function migrateLegacyTests(store) {
   return out
 }
 
+const DECEMBER = 'Décembre'
+// Du plus récent au plus ancien : les valeurs déjà présentes en décembre
+// sont conservées, puis complétées par novembre, puis par octobre.
+const SOURCE_MONTHS = ['Novembre', 'Octobre']
+
+// Toutes les notes de la campagne doivent être rattachées à décembre.
+// Les saisies d'octobre et de novembre sont fusionnées dans « Décembre ».
+// Une copie de sécurité des mois sources est conservée dans gradesBackup.
+export function migrateGradesToDecember(db) {
+  const grades = db?.grades
+  if (!grades || typeof grades !== 'object') return db
+  let moved = 0
+  const backup = {}
+
+  Object.keys(grades).forEach((sid) => {
+    const months = grades[sid]
+    if (!months || typeof months !== 'object') return
+    const hasSource = SOURCE_MONTHS.some((m) => isObj(months[m]))
+    if (!hasSource) return
+
+    backup[sid] = {}
+    SOURCE_MONTHS.forEach((m) => { if (isObj(months[m])) backup[sid][m] = deepClone(months[m]) })
+
+    const dec = isObj(months[DECEMBER]) ? deepClone(months[DECEMBER]) : {}
+    SOURCE_MONTHS.forEach((sourceMonth) => {
+      const src = months[sourceMonth]
+      if (!isObj(src)) return
+      Object.keys(src).forEach((test) => {
+        const group = src[test]
+        if (!isObj(group)) return
+        if (!isObj(dec[test])) dec[test] = {}
+        Object.keys(group).forEach((studentId) => {
+          const rec = group[studentId]
+          if (!rec || typeof rec !== 'object') return
+          const target = dec[test][studentId]
+          if (!target || typeof target !== 'object') {
+            dec[test][studentId] = deepClone(rec)
+            moved += 1
+            return
+          }
+          target.vals = isObj(target.vals) ? target.vals : {}
+          const srcVals = isObj(rec.vals) ? rec.vals : {}
+          Object.keys(srcVals).forEach((k) => {
+            if (target.vals[k] === undefined || target.vals[k] === null) {
+              target.vals[k] = srcVals[k]
+              moved += 1
+            }
+          })
+          if (target.absent === undefined) target.absent = Boolean(rec.absent)
+        })
+      })
+    })
+
+    if (Object.keys(dec).length) months[DECEMBER] = dec
+    SOURCE_MONTHS.forEach((m) => { delete months[m] })
+  })
+
+  if (moved > 0) {
+    if (!db.gradesBackup?.december2026) {
+      db.gradesBackup = {
+        ...(db.gradesBackup || {}),
+        december2026: { at: new Date().toISOString(), grades: backup },
+      }
+    }
+    db.meta = { ...(db.meta || {}), gradesMovedToDecemberAt: new Date().toISOString() }
+    db.journal = [{
+      id: uid(),
+      at: new Date().toISOString(),
+      action: 'data.migrate',
+      kind: 'data',
+      label: 'Notes transférées vers décembre',
+      detail: `${moved} valeur(s) de notes d’octobre/novembre regroupée(s) dans décembre`,
+      role: '',
+      userId: 'system',
+      name: 'Système',
+      email: '',
+    }, ...(Array.isArray(db.journal) ? db.journal : [])].slice(0, JOURNAL_LIMIT)
+  }
+
+  // Les verrous d'octobre/novembre ne concernent plus la campagne de décembre.
+  const locks = db?.locks
+  if (locks && typeof locks === 'object') {
+    Object.keys(locks).forEach((sid) => {
+      const months = locks[sid]
+      if (!months || typeof months !== 'object') return
+      SOURCE_MONTHS.forEach((m) => { delete months[m] })
+    })
+  }
+
+  return db
+}
+
 function mergeSeedSchools(saved, freshSchools) {
   const list = Array.isArray(saved.schools) ? saved.schools : []
   const isPlaceholder = (s) => /^école\s*\d+$/i.test(String(s.name || '').trim())
@@ -69,7 +162,7 @@ export function loadDB() {
       ...c,
       schoolIds: Array.isArray(c.schoolIds) ? c.schoolIds.filter(Boolean) : [],
     }))
-    return {
+    const db = {
       ...fresh,
       ...saved,
       super: {
@@ -90,6 +183,7 @@ export function loadDB() {
       meta: { ...meta, schoolsSeeded40: true },
       version: Math.max(Number(saved.version || 0), 4),
     }
+    return migrateGradesToDecember(db)
   } catch {
     return defaultDB()
   }

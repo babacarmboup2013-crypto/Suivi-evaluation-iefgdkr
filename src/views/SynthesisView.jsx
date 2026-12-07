@@ -15,7 +15,7 @@ export default function SynthesisView() {
     ? session.schoolId
     : (schools.some((s) => s.id === ui.synSchool) ? ui.synSchool : schools[0]?.id)
   const school = schoolById(db, sid)
-  const month = ui.synMonth
+  const month = isSchoolUser ? 'Décembre' : ui.synMonth
 
   const directorUser = db.users.find((u) => u.role === 'director' && (u.schoolId === sid || u.scope === sid)) || null
   const operatorUser = db.users.find((u) => u.role === 'operator' && (u.schoolId === sid || u.scope === sid)) || null
@@ -68,9 +68,13 @@ export default function SynthesisView() {
       <p className="sub">
         {(school.district ?? school.zone) ? `District : ${school.district ?? school.zone} · ` : ''}
         Directeur : {directorLabel} · Opérateur : {operatorLabel} · Mois :{' '}
-        <select value={month} onChange={(e) => setUI({ ...ui, synMonth: e.target.value })}>
-          {MONTHS.map((m) => <option key={m}>{m}</option>)}
-        </select>
+        {isSchoolUser ? (
+          <b>Décembre</b>
+        ) : (
+          <select value={month} onChange={(e) => setUI({ ...ui, synMonth: e.target.value })}>
+            {MONTHS.map((m) => <option key={m}>{m}</option>)}
+          </select>
+        )}
         {!isSchoolUser && schools.length > 1 && (
           <> · École :{' '}
             <select value={sid} onChange={(e) => setUI({ ...ui, synSchool: e.target.value })}>

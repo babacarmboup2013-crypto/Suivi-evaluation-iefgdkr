@@ -17,7 +17,7 @@ export default function SupervisionView() {
   const isSchoolUser = session.role === 'director' || session.role === 'operator'
   const focused = allSchools.find((s) => s.id === ui.supSchool) || null
   const schools = focused ? [focused] : allSchools
-  const month = ui.supMonth
+  const month = isSchoolUser ? 'Décembre' : ui.supMonth
   const stats = globalStats(db, schools, month)
   const gender = globalGenderStats(db, schools, month)
   const districtOptions = Array.from(new Set(
@@ -103,9 +103,13 @@ export default function SupervisionView() {
       <h1>{isSchoolUser ? 'Suivi de mon école' : 'Supervision des saisies'}</h1>
       <p className="sub">
         Suivi de l’avancement par école et par test — mois de{' '}
-        <select value={month} onChange={(e) => setUI({ ...ui, supMonth: e.target.value })}>
-          {MONTHS.map((m) => <option key={m}>{m}</option>)}
-        </select>
+        {isSchoolUser ? (
+          <b>Décembre</b>
+        ) : (
+          <select value={month} onChange={(e) => setUI({ ...ui, supMonth: e.target.value })}>
+            {MONTHS.map((m) => <option key={m}>{m}</option>)}
+          </select>
+        )}
       </p>
       {focused && !isSchoolUser && (
         <p className="mini">

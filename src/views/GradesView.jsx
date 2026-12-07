@@ -13,7 +13,9 @@ export default function GradesView() {
   const [showReport, setShowReport] = useState(false)
   const [confirmValidate, setConfirmValidate] = useState(false)
   const sid = session.schoolId
-  const month = ui.month
+  const isSchoolUser = session.role === 'director' || session.role === 'operator'
+  // La campagne de notes est rattachée à décembre pour les écoles.
+  const month = isSchoolUser ? 'Décembre' : ui.month
   const test = ui.test
   const [q, setQ] = useState('')
   const students = studentsOf(db, sid)
@@ -103,9 +105,13 @@ export default function GradesView() {
       <Card actions={
         <div className="row">
           <label className="field"><span>Mois scolaire</span>
-            <select value={month} onChange={(e) => setUI({ ...ui, month: e.target.value })}>
-              {MONTHS.map((m) => <option key={m}>{m}</option>)}
-            </select>
+            {isSchoolUser ? (
+              <div style={{ paddingTop: 6 }}><Badge tone="info">Décembre</Badge></div>
+            ) : (
+              <select value={month} onChange={(e) => setUI({ ...ui, month: e.target.value })}>
+                {MONTHS.map((m) => <option key={m}>{m}</option>)}
+              </select>
+            )}
           </label>
           <div className="row no-print" style={{ marginLeft: 'auto' }}>
             <button className="btn" onClick={() => setShowReport(true)}>📋 Synthèse individuelle</button>

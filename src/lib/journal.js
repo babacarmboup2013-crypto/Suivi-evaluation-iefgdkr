@@ -56,6 +56,7 @@ export const JOURNAL_ACTIONS = {
   'settings.update': { kind: 'settings', label: 'Seuils modifiés', tone: 'info', icon: 'bx-slider-alt' },
   'data.import': { kind: 'data', label: 'Données importées', tone: 'warn', icon: 'bx-import' },
   'data.export': { kind: 'data', label: 'Données exportées', tone: '', icon: 'bx-export' },
+  'data.migrate': { kind: 'data', label: 'Notes transférées vers décembre', tone: 'warn', icon: 'bx-calendar-check' },
   'data.reset': { kind: 'data', label: 'Base réinitialisée', tone: 'danger', icon: 'bx-revision' },
   'sync.manual': { kind: 'sync', label: 'Synchronisation manuelle', tone: '', icon: 'bx-refresh' },
 
