@@ -63,8 +63,22 @@ export function mergeStates(local, remote) {
   fresh.schools = mergeById(local.schools || [], remote.schools || [])
   fresh.users = mergeById(local.users || [], remote.users || [])
   fresh.students = mergeObjectTrees(local.students || {}, remote.students || {})
-  fresh.grades = mergeObjectTrees(local.grades || {}, remote.grades || {})
-  fresh.locks = mergeObjectTrees(local.locks || {}, remote.locks || {})
+  // Après une réinitialisation des saisies, la version la plus récente de
+  // l'époque des notes gagne : un appareil resté sur des notes effacées ne
+  // peut plus les réintroduire dans la base distante.
+  const localEpoch = String(local?.gradesEpoch || '')
+  const remoteEpoch = String(remote?.gradesEpoch || '')
+  if (localEpoch > remoteEpoch) {
+    fresh.grades = deepClone(local.grades || {})
+    fresh.locks = deepClone(local.locks || {})
+  } else if (remoteEpoch > localEpoch) {
+    fresh.grades = deepClone(remote.grades || {})
+    fresh.locks = deepClone(remote.locks || {})
+  } else {
+    fresh.grades = mergeObjectTrees(local.grades || {}, remote.grades || {})
+    fresh.locks = mergeObjectTrees(local.locks || {}, remote.locks || {})
+  }
+  fresh.gradesEpoch = localEpoch > remoteEpoch ? localEpoch : remoteEpoch
   fresh.gradesBackup = { ...(local.gradesBackup || {}), ...(remote.gradesBackup || {}) }
   fresh.journal = sortJournal(mergeById(local.journal || [], remote.journal || [])).slice(0, JOURNAL_LIMIT)
   fresh.thresholds = { ...(remote.thresholds || {}), ...(local.thresholds || {}) }

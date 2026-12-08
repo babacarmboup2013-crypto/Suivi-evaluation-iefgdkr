@@ -2,17 +2,21 @@ import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Badge, Card, FileButton, Kpi, Modal } from '../components/ui'
 import { MONTHS, STATUS_LABEL, TESTS, rubricsForTest, testMax } from '../lib/constants'
+import { isRestrictedAdmin } from '../lib/access'
 import {
   band, genderCounts, genderPerf, globalGenderStats, globalStats, isLocked, recMastery, recScore, recStatus,
   schoolTestSolutions, studentRemediation, studentsOf, testData, testStats, visibleSchools,
 } from '../lib/compute'
-import { downloadFile, mergeInto, toCSV, studentDisplayName } from '../lib/utils'
+import { deepClone, downloadFile, mergeInto, toCSV, studentDisplayName } from '../lib/utils'
 
 export default function SupervisionView() {
   const { db, session, updateDB, ui, setUI, toast } = useApp()
   const [report, setReport] = useState(null) // { sid, month, test }
   const [confirmAll, setConfirmAll] = useState(false)
   const [includeEmpty, setIncludeEmpty] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
+  const [resetTest, setResetTest] = useState('all')
+  const [keepLocks, setKeepLocks] = useState(false)
   const [q, setQ] = useState('')
   const [district, setDistrict] = useState('')
   const allSchools = visibleSchools(db, session)
@@ -139,6 +143,87 @@ export default function SupervisionView() {
     setConfirmAll(false)
   }
 
+  // Réinitialisation des saisies : un seul bouton pour effacer les notes,
+  // les absences et (au choix) les verrous du périmètre affiché.
+  const canReset = !isSchoolUser && !isRestrictedAdmin(session)
+  const resetTests = resetTest === 'all' ? TESTS.map((t) => t.k) : [resetTest]
+  let resetValues = 0
+  let resetAbsents = 0
+  let resetLocks = 0
+  const resetSchools = new Set()
+  filtered.forEach((s) => {
+    resetTests.forEach((tk) => {
+      const entries = Object.values(testData(db, s.id, month, tk) || {})
+      const values = entries.reduce((n, r) => n + Object.keys(r?.vals || {}).length, 0)
+      const absents = entries.filter((r) => r?.absent).length
+      if (values || absents) resetSchools.add(s.id)
+      resetValues += values
+      resetAbsents += absents
+      if (isLocked(db, s.id, month, tk)) resetLocks += 1
+    })
+  })
+
+  const openReset = () => {
+    setResetTest('all')
+    setKeepLocks(false)
+    setConfirmReset(true)
+  }
+
+  const doReset = () => {
+    const schoolIds = filtered.map((s) => s.id)
+    if (!resetValues && !resetAbsents && (keepLocks || !resetLocks)) {
+      toast('Aucune saisie à réinitialiser pour ce périmètre', 'warn')
+      setConfirmReset(false)
+      return
+    }
+    const at = new Date().toISOString()
+    const testLabels = resetTests.map((k) => TESTS.find((t) => t.k === k)?.label || k).join(', ')
+    updateDB((d) => {
+      // Copie de sécurité interne, remplacée à chaque réinitialisation.
+      const backupGrades = {}
+      const backupLocks = {}
+      schoolIds.forEach((sid) => {
+        resetTests.forEach((tk) => {
+          const group = (((d.grades[sid] || {})[month] || {})[tk])
+          if (group && Object.keys(group).length) {
+            backupGrades[sid] = backupGrades[sid] || {}
+            backupGrades[sid][tk] = deepClone(group)
+          }
+          if ((((d.locks[sid] || {})[month] || {})[tk])) {
+            backupLocks[sid] = backupLocks[sid] || {}
+            backupLocks[sid][tk] = true
+          }
+        })
+      })
+      d.gradesBackup = {
+        ...(d.gradesBackup || {}),
+        beforeReset: { at, month, tests: resetTests, schoolIds, grades: backupGrades, locks: backupLocks },
+      }
+      d.gradesEpoch = at
+      schoolIds.forEach((sid) => {
+        const months = d.grades[sid]
+        if (months && months[month]) {
+          resetTests.forEach((tk) => { delete months[month][tk] })
+          if (!Object.keys(months[month]).length) delete months[month]
+        }
+        if (d.grades[sid] && !Object.keys(d.grades[sid]).length) delete d.grades[sid]
+        if (!keepLocks) {
+          const lockMonths = d.locks[sid]
+          if (lockMonths && lockMonths[month]) {
+            resetTests.forEach((tk) => { delete lockMonths[month][tk] })
+            if (!Object.keys(lockMonths[month]).length) delete lockMonths[month]
+          }
+          if (d.locks[sid] && !Object.keys(d.locks[sid]).length) delete d.locks[sid]
+        }
+      })
+    }, {
+      action: 'grades.clear',
+      detail: `${month} · ${testLabels} · ${schoolIds.length} école(s) — ${resetValues} note(s) et ${resetAbsents} absence(s) effacée(s)${keepLocks ? ' · verrous conservés' : ` · ${resetLocks} verrou(s) retiré(s)`}`,
+    })
+    toast(`Saisies réinitialisées sur ${schoolIds.length} école(s)`, 'ok')
+    setConfirmReset(false)
+  }
+
   return (
     <>
       <h1>{isSchoolUser ? 'Suivi de mon école' : 'Supervision des saisies'}</h1>
@@ -180,6 +265,7 @@ export default function SupervisionView() {
         <>
           {!isSchoolUser && <FileButton label="⬆ Fusionner un fichier école (.json)" accept=".json,application/json" onFile={mergeFile} />}
           <button className="btn primary" onClick={() => { setIncludeEmpty(false); setConfirmAll(true) }}>✓ Valider toutes les saisies</button>
+          {canReset && <button className="btn danger" onClick={openReset}>♻ Réinitialiser les saisies</button>}
           <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
         </>
       }>
@@ -264,6 +350,49 @@ export default function SupervisionView() {
           <div className="note warn">
             Après validation, les directeurs et opérateurs ne pourront plus modifier ces tests.
             Un test peut être déverrouillé individuellement avec le bouton 🔓.
+          </div>
+        </Modal>
+      )}
+
+      {confirmReset && canReset && (
+        <Modal
+          title={`Réinitialiser les saisies — ${month}`}
+          onClose={() => setConfirmReset(false)}
+          onConfirm={doReset}
+          confirmLabel="Effacer les saisies"
+          confirmTone="danger"
+        >
+          <p>
+            Périmètre : <b>{filtered.length} école(s)</b> affichée(s) · mois de <b>{month}</b>.
+          </p>
+          <label className="field" style={{ marginBottom: 12 }}>
+            <span>Tests concernés</span>
+            <select value={resetTest} onChange={(e) => setResetTest(e.target.value)}>
+              <option value="all">Tous les tests (S1, S2, S3, Grand Test)</option>
+              {TESTS.map((t) => (
+                <option key={t.k} value={t.k}>{t.label} — {t.desc}</option>
+              ))}
+            </select>
+          </label>
+          <ul className="mini" style={{ margin: '0 0 12px', paddingLeft: 18 }}>
+            <li><b>{resetValues}</b> note(s) et <b>{resetAbsents}</b> absence(s) seront effacées ;</li>
+            <li><b>{resetSchools.size}</b> école(s) concernée(s) ;</li>
+            <li>
+              <b>{resetLocks}</b> test(s) validé(s) {keepLocks ? 'seront conservés' : 'seront déverrouillés'}.
+            </li>
+          </ul>
+          <label className="row" style={{ gap: 8, marginBottom: 10 }}>
+            <input
+              type="checkbox"
+              checked={keepLocks}
+              onChange={(e) => setKeepLocks(e.target.checked)}
+            />
+            <span>Conserver les validations (verrous)</span>
+          </label>
+          <div className="note danger">
+            Cette action efface définitivement les notes et absences du périmètre affiché.
+            Les élèves, les comptes et les écoles ne sont pas modifiés.
+            Une copie de sécurité interne est conservée avant l’effacement.
           </div>
         </Modal>
       )}

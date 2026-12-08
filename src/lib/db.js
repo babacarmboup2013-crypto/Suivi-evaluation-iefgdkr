@@ -24,6 +24,7 @@ export function defaultDB() {
     locks: {},
     cellPVs: {},
     journal: [],
+    gradesEpoch: '',
     meta: { created: new Date().toISOString() },
   }
 }
