@@ -11,6 +11,8 @@ import { downloadFile, mergeInto, toCSV, studentDisplayName } from '../lib/utils
 export default function SupervisionView() {
   const { db, session, updateDB, ui, setUI, toast } = useApp()
   const [report, setReport] = useState(null) // { sid, month, test }
+  const [confirmAll, setConfirmAll] = useState(false)
+  const [includeEmpty, setIncludeEmpty] = useState(false)
   const [q, setQ] = useState('')
   const [district, setDistrict] = useState('')
   const allSchools = visibleSchools(db, session)
@@ -98,6 +100,45 @@ export default function SupervisionView() {
     return true
   })
 
+  // Préparation de la validation globale : tous les tests encore ouverts
+  // des écoles affichées. Les tests sans saisie ne sont inclus que sur demande.
+  const bulkOpen = []
+  let alreadyLockedTests = 0
+  filtered.forEach((s) => {
+    TESTS.forEach((t) => {
+      if (isLocked(db, s.id, month, t.k)) { alreadyLockedTests += 1; return }
+      const c = testStats(db, s.id, month, t.k)
+      const hasData = c.done + c.partial + c.absent > 0
+      bulkOpen.push({ sid: s.id, test: t.k, hasData, done: c.done, total: c.total })
+    })
+  })
+  const bulkWithData = bulkOpen.filter((e) => e.hasData)
+  const bulkPlan = includeEmpty ? bulkOpen : bulkWithData
+  const bulkSchools = new Set(bulkPlan.map((e) => e.sid)).size
+
+  const validateAll = () => {
+    if (!bulkPlan.length) {
+      toast('Aucune saisie à valider pour ce périmètre', 'warn')
+      setConfirmAll(false)
+      return
+    }
+    const schoolCount = new Set(bulkPlan.map((e) => e.sid)).size
+    const perTest = TESTS.map((t) => `${t.label}: ${bulkPlan.filter((e) => e.test === t.k).length}`).join(' · ')
+    updateDB((d) => {
+      bulkPlan.forEach(({ sid, test }) => {
+        d.locks[sid] = d.locks[sid] || {}
+        d.locks[sid][month] = d.locks[sid][month] || {}
+        d.locks[sid][month][test] = true
+      })
+    }, {
+      action: 'grades.validate_all',
+      detail: `${month} · ${bulkPlan.length} test(s) validé(s) sur ${schoolCount} école(s) — ${perTest}`,
+    })
+    toast(`Validation globale effectuée : ${bulkPlan.length} test(s) sur ${schoolCount} école(s)`, 'ok')
+    setIncludeEmpty(false)
+    setConfirmAll(false)
+  }
+
   return (
     <>
       <h1>{isSchoolUser ? 'Suivi de mon école' : 'Supervision des saisies'}</h1>
@@ -138,6 +179,7 @@ export default function SupervisionView() {
       <Card title={`État d’avancement — ${month}`} actions={
         <>
           {!isSchoolUser && <FileButton label="⬆ Fusionner un fichier école (.json)" accept=".json,application/json" onFile={mergeFile} />}
+          <button className="btn primary" onClick={() => { setIncludeEmpty(false); setConfirmAll(true) }}>✓ Valider toutes les saisies</button>
           <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
         </>
       }>
@@ -194,6 +236,37 @@ export default function SupervisionView() {
       </Card>
 
       {report && <TestReportModal db={db} report={report} onClose={() => setReport(null)} />}
+
+      {confirmAll && (
+        <Modal
+          title={`Valider toutes les saisies — ${month}`}
+          onClose={() => { setIncludeEmpty(false); setConfirmAll(false) }}
+          onConfirm={validateAll}
+          confirmLabel={bulkPlan.length ? `Valider ${bulkPlan.length} test(s)` : 'Fermer'}
+        >
+          <p>
+            Périmètre : <b>{filtered.length} école(s)</b> affichée(s) · <b>{bulkPlan.length} test(s)</b> à valider
+            {bulkSchools ? ` sur ${bulkSchools} école(s)` : ''}.
+          </p>
+          <ul className="mini" style={{ margin: '8px 0 12px', paddingLeft: 18 }}>
+            <li><b>{bulkWithData.length}</b> test(s) avec des notes ou des absences ;</li>
+            <li><b>{bulkOpen.length - bulkWithData.length}</b> test(s) sans aucune saisie {includeEmpty ? '(inclus dans la validation)' : '(laissés ouverts)'} ;</li>
+            <li><b>{alreadyLockedTests}</b> test(s) déjà verrouillé(s), non modifiés.</li>
+          </ul>
+          <label className="row" style={{ gap: 8, marginBottom: 10 }}>
+            <input
+              type="checkbox"
+              checked={includeEmpty}
+              onChange={(e) => setIncludeEmpty(e.target.checked)}
+            />
+            <span>Verrouiller aussi les tests sans aucune saisie</span>
+          </label>
+          <div className="note warn">
+            Après validation, les directeurs et opérateurs ne pourront plus modifier ces tests.
+            Un test peut être déverrouillé individuellement avec le bouton 🔓.
+          </div>
+        </Modal>
+      )}
     </>
   )
 }

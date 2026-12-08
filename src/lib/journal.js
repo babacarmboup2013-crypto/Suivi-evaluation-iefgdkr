@@ -40,6 +40,7 @@ export const JOURNAL_ACTIONS = {
   'student.delete': { kind: 'student', label: 'Candidat retiré', tone: 'warn', icon: 'bx-user-x' },
 
   'grades.validate': { kind: 'grades', label: 'Saisie validée', tone: 'ok', icon: 'bx-check-shield' },
+  'grades.validate_all': { kind: 'grades', label: 'Saisies validées en masse', tone: 'ok', icon: 'bx-check-double' },
   'grades.lock': { kind: 'grades', label: 'Verrouillage des notes', tone: 'warn', icon: 'bx-lock-alt' },
   'grades.unlock': { kind: 'grades', label: 'Déverrouillage des notes', tone: 'warn', icon: 'bx-lock-open-alt' },
 
