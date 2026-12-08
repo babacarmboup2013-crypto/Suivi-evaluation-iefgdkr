@@ -371,3 +371,20 @@ export function testAverageForSchools(db, schools, month, test) {
   })
   return n ? Math.round((sum / n / testMax(test)) * 100) : 0
 }
+
+// Agrégat d'un test (semaine / domaine) sur un ensemble d'écoles.
+export function testStatsForSchools(db, schools, month, test) {
+  const out = { todo: 0, partial: 0, done: 0, absent: 0, total: 0, scoreSum: 0, scored: 0, avg: 0 }
+  schools.forEach((school) => {
+    const c = testStats(db, school.id, month, test)
+    out.todo += c.todo
+    out.partial += c.partial
+    out.done += c.done
+    out.absent += c.absent
+    out.total += c.total
+    out.scoreSum += c.scoreSum
+    out.scored += c.scored
+  })
+  out.avg = out.scored ? Math.round((out.scoreSum / out.scored / testMax(test)) * 100) : 0
+  return out
+}

@@ -1,9 +1,10 @@
 import { useApp } from '../context/AppContext'
 import { Bars, Card, Kpi, LineChart } from '../components/ui'
+import WeeklyStats from '../components/WeeklyStats'
 import { MONTHS, RUBRICS, STATUS_LABEL, TESTS, rubricsForTest } from '../lib/constants'
 import {
   band, globalGenderStats, globalStats, recScore, recStatus, remediation, rubricAverages,
-  schoolMonthAvg, testAverageForSchools, visibleSchools,
+  schoolMonthAvg, testAverageForSchools, testStatsForSchools, visibleSchools,
 } from '../lib/compute'
 import { downloadFile, toCSV, studentDisplayName } from '../lib/utils'
 
@@ -38,6 +39,7 @@ export default function GlobalView() {
     .slice(0, 3)
   const monthSeries = MONTHS.map((m) => globalStats(db, schools, m).avg)
   const testSeries = TESTS.map((t) => testAverageForSchools(db, schools, month, t.k))
+  const weekly = TESTS.map((t) => ({ k: t.k, ...testStatsForSchools(db, schools, month, t.k) }))
 
   const acts = []
   const needCount = schools.reduce((n, s) => n + remediation(db, s.id, month).length, 0)
@@ -96,6 +98,11 @@ export default function GlobalView() {
         </div>
         {stats.gender.other > 0 && <p className="mini" style={{ marginTop: 8 }}>Non renseigné : {stats.gender.other}</p>}
       </Card>
+
+      <WeeklyStats
+        rows={weekly}
+        note={`${schools.length} école(s) · Mois : ${month}. Moyennes calculées sur les copies complètes, hors élèves absents.`}
+      />
 
       <div className="grid-2">
         <Card title="Classement des écoles (moyenne du mois)">

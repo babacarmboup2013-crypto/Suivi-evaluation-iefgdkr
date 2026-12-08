@@ -1,5 +1,6 @@
 import { useApp } from '../context/AppContext'
 import { Badge, Bars, Card, Kpi, LineChart } from '../components/ui'
+import WeeklyStats from '../components/WeeklyStats'
 import { MONTHS, STATUS_LABEL, TESTS, rubricsForTest, testMax } from '../lib/constants'
 import {
   band, diagnose, genderCounts, genderPerf, recMastery, recScore, recStatus, schoolById, schoolMonthAvg,
@@ -34,6 +35,7 @@ export default function SynthesisView() {
   const diag = diagnose(db, sid, month)
   const gt = testStats(db, sid, month, 'S4')
   const hebdo = TESTS.slice(0, 3).map((t) => testStats(db, sid, month, t.k))
+  const weekly = TESTS.map((t) => ({ k: t.k, ...testStats(db, sid, month, t.k) }))
   const reference = diag.reference
   const data = testData(db, sid, month, reference)
   const avg = schoolMonthAvg(db, sid, month)
@@ -90,6 +92,11 @@ export default function SynthesisView() {
         <Kpi label="Grand Test" value={gt.scored ? `${gt.avg} %` : '—'} hint={`${gt.done}/${gt.total} notés`} />
         <Kpi label="À remédier" value={diag.need.length} />
       </div>
+
+      <WeeklyStats
+        rows={weekly}
+        note={`École : ${school.name} · Mois : ${month}. Moyennes calculées sur les copies complètes, hors élèves absents.`}
+      />
 
       <Card title={`Répartition par genre — ${reference === 'S4' ? 'Grand Test' : `Test ${reference}`}`}>
         <div className="grid-4">

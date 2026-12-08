@@ -78,10 +78,10 @@ export const CELLS_22 = Array.from({ length: 22 }, (_, i) => {
 export const cellSeedId = (index) => `cell${String(index + 1).padStart(2, '0')}`
 
 export const TESTS = [
-  { k: 'S1', label: 'S1', desc: 'LC Ressources & Compétences' },
-  { k: 'S2', label: 'S2', desc: 'Maths Ressources & Compétences' },
-  { k: 'S3', label: 'S3', desc: 'DM & EDD Ressources & Compétences' },
-  { k: 'S4', label: 'Grand Test', desc: 'Semaine 4 · Toutes rubriques' },
+  { k: 'S1', label: 'S1', desc: 'LC — Langue & Communication' },
+  { k: 'S2', label: 'S2', desc: 'Maths — Mathématiques' },
+  { k: 'S3', label: 'S3', desc: 'ESVS — Éducation à la Science et à la Vie Sociale' },
+  { k: 'S4', label: 'Grand Test', desc: 'Grand Test — Toutes les rubriques' },
 ]
 
 export const RUBRICS = [
