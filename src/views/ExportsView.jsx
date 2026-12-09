@@ -7,6 +7,7 @@ import { downloadFile, mergeInto, toCSV, studentDisplayName } from '../lib/utils
 
 export default function ExportsView() {
   const { db, session, updateDB, ui, setUI, toast, logActivity } = useApp()
+  const isSuper = session.role === 'super'
   const schools = visibleSchools(db, session)
   const [schoolId, setSchoolId] = useState(schools[0]?.id || '')
 
@@ -76,27 +77,29 @@ export default function ExportsView() {
 
   return (
     <>
-      <h1>Exports & fusion</h1>
-      <p className="sub">Échanger les données avec les écoles et produire les états de synthèse.</p>
+      <h1>Exports</h1>
+      <p className="sub">Produire les états de synthèse et exporter les données des écoles.</p>
 
-      <div className="grid-2">
+      <div className={isSuper ? 'grid-2' : ''}>
         <Card title="Exporter">
           <div className="row" style={{ marginBottom: 12 }}>
             <button className="btn primary" onClick={exportGradesCSV}>⬇ Toutes les notes (.csv)</button>
             <button className="btn" onClick={exportSupervisionCSV}>⬇ Supervision (.csv)</button>
             <button className="btn" onClick={exportSchoolsCSV}>⬇ Écoles (.csv)</button>
-            <button className="btn" onClick={exportFull}>⬇ Sauvegarde complète (.json)</button>
+            {isSuper && <button className="btn" onClick={exportFull}>⬇ Sauvegarde complète (.json)</button>}
           </div>
           <div className="note">Fichiers CSV compatibles Excel (séparateur « ; », UTF-8 avec BOM).</div>
         </Card>
 
-        <Card title="Importer / fusionner">
-          <div className="row" style={{ marginBottom: 12 }}>
-            <FileButton label="⬆ Fichier école (.json)" accept=".json,application/json" onFile={mergeFile} />
-            <FileButton label="⬆ Sauvegarde complète (.json)" accept=".json,application/json" onFile={mergeFile} />
-          </div>
-          <div className="note warn">La fusion ajoute les écoles, élèves et notes absents sans écraser les saisies déjà présentes.</div>
-        </Card>
+        {isSuper && (
+          <Card title="Importer / fusionner">
+            <div className="row" style={{ marginBottom: 12 }}>
+              <FileButton label="⬆ Fichier école (.json)" accept=".json,application/json" onFile={mergeFile} />
+              <FileButton label="⬆ Sauvegarde complète (.json)" accept=".json,application/json" onFile={mergeFile} />
+            </div>
+            <div className="note warn">La fusion ajoute les écoles, élèves et notes absents sans écraser les saisies déjà présentes.</div>
+          </Card>
+        )}
       </div>
 
       <Card title="Exporter une école">
@@ -104,14 +107,16 @@ export default function ExportsView() {
           <select value={schoolId} onChange={(e) => setSchoolId(e.target.value)}>
             {schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          <button className="btn" disabled={!schoolId} onClick={() => {
-            const school = schools.find((s) => s.id === schoolId)
-            downloadFile(`ecole_${school.name.replace(/[^\w-]/g, '_')}.json`, JSON.stringify({
-              type: 'cm2-school', exported: new Date().toISOString(), schoolId,
-              school, students: db.students[schoolId] || [],
-              grades: db.grades[schoolId] || {}, locks: db.locks[schoolId] || {},
-            }, null, 2), 'application/json')
-          }}>⬇ JSON de l’école</button>
+          {isSuper && (
+            <button className="btn" disabled={!schoolId} onClick={() => {
+              const school = schools.find((s) => s.id === schoolId)
+              downloadFile(`ecole_${school.name.replace(/[^\w-]/g, '_')}.json`, JSON.stringify({
+                type: 'cm2-school', exported: new Date().toISOString(), schoolId,
+                school, students: db.students[schoolId] || [],
+                grades: db.grades[schoolId] || {}, locks: db.locks[schoolId] || {},
+              }, null, 2), 'application/json')
+            }}>⬇ JSON de l’école</button>
+          )}
           <button className="btn" disabled={!schoolId} onClick={() => {
             const school = schools.find((s) => s.id === schoolId)
             const rows = [['Mois', 'Test', 'Élève', 'Genre', ...rubricsForTest('S4').map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut']]

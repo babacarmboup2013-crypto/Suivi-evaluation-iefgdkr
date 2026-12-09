@@ -272,7 +272,7 @@ export default function SupervisionView() {
 
       <Card title={`État d’avancement — ${month}`} actions={
         <>
-          {!isSchoolUser && <FileButton label="⬆ Fusionner un fichier école (.json)" accept=".json,application/json" onFile={mergeFile} />}
+          {session.role === 'super' && <FileButton label="⬆ Fusionner un fichier école (.json)" accept=".json,application/json" onFile={mergeFile} />}
           <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
         </>
       }>

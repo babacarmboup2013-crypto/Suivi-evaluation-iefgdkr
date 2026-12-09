@@ -139,7 +139,7 @@ const ADMIN_NAV = [
   ['supervision', '✅', 'Supervision des saisies'],
   ['synthesis', '🏫', 'Synthèse par école'],
   ['cells', '📋', 'Cellules CAP'],
-  ['exports', '⇄', 'Exports & fusion'],
+  ['exports', '⇄', 'Exports'],
   ['factures', '📄', 'Fiches PDF'],
 ]
 
@@ -157,7 +157,7 @@ export const NAV = {
     ['cells', '📋', 'Cellules CAP'],
     ['users', '👥', 'Utilisateurs'],
     ['journal', '📜', 'Journal d’activité'],
-    ['exports', '⇄', 'Exports & fusion'],
+    ['exports', '⇄', 'Exports'],
     ['factures', '📄', 'Fiches PDF'],
     ['settings', '⚙️', 'Paramètres'],
   ],
@@ -169,7 +169,7 @@ export const NAV = {
     ['synthesis', '🏫', 'Synthèse par école'],
     ['cells', '📋', 'Cellules CAP'],
     ['users', '👥', 'Utilisateurs'],
-    ['exports', '⇄', 'Exports & fusion'],
+    ['exports', '⇄', 'Exports'],
     ['factures', '📄', 'Fiches PDF'],
   ],
   admin: ADMIN_NAV,

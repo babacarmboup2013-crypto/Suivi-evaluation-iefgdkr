@@ -285,7 +285,7 @@ export default function GlobalView() {
       <Card title="Diagnostic automatique & suggestions pédagogiques" actions={
         <div className="row no-print">
           <button className="btn" onClick={exportGradesCSV}>⬇ Export CSV des notes</button>
-          <button className="btn" onClick={() => downloadFile('cm2_backup_complete.json', JSON.stringify({ type: 'cm2-full', data: db }, null, 2), 'application/json')}>⬇ Sauvegarde JSON</button>
+          {session.role === 'super' && <button className="btn" onClick={() => downloadFile('cm2_backup_complete.json', JSON.stringify({ type: 'cm2-full', data: db }, null, 2), 'application/json')}>⬇ Sauvegarde JSON</button>}
           <button className="btn" onClick={() => window.print()}>🖨 Imprimer / PDF</button>
         </div>
       }>

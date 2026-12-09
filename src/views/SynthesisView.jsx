@@ -62,14 +62,6 @@ export default function SynthesisView() {
     : diag.need
   const acts = testObj ? schoolTestSolutions(db, sid, month, reference) : diag.acts
 
-  const exportJSON = () => {
-    downloadFile(`ecole_${school.name.replace(/[^\w-]/g, '_')}.json`, JSON.stringify({
-      type: 'cm2-school', exported: new Date().toISOString(),
-      schoolId: sid, school, students: db.students[sid] || [],
-      grades: db.grades[sid] || {}, locks: db.locks[sid] || {},
-    }, null, 2), 'application/json')
-  }
-
   const exportCSV = () => {
     const rows = [['Mois', 'Test', 'Élève', 'Genre', ...rubricsForTest('S4').map((r) => `${r.short} /${r.max}`), 'Total /280', '%', 'Statut']]
     MONTHS.forEach((m) => TESTS.forEach((t) => studentsOf(db, sid).forEach((st) => {
@@ -197,7 +189,6 @@ export default function SynthesisView() {
 
       <Card title={`Groupe de besoin — ${testObj ? refLabel : 'élèves à remédier'}`} actions={
         <div className="row no-print">
-          <button className="btn" onClick={exportJSON}>⬇ Exporter mon école (.json)</button>
           <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
           <button className="btn" onClick={() => window.print()}>🖨 Imprimer / PDF</button>
         </div>

@@ -116,7 +116,7 @@ export default function GradesView() {
           <div className="row no-print" style={{ marginLeft: 'auto' }}>
             <button className="btn" onClick={() => setShowReport(true)}>📋 Synthèse individuelle</button>
             {!locked && <button className="btn primary" onClick={validateTest}>✓ Valider la saisie</button>}
-            <button className="btn" onClick={exportJSON}>⬇ Exporter mon école (.json)</button>
+            {session.role === 'super' && <button className="btn" onClick={exportJSON}>⬇ Exporter mon école (.json)</button>}
             <button className="btn" onClick={() => window.print()}>🖨 Imprimer</button>
           </div>
         </div>
