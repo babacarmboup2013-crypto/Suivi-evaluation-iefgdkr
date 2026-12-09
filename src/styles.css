@@ -557,6 +557,31 @@ tbody tr:hover { background: var(--soft); }
 .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--mut); margin-top: 10px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
 
+/* ======================= Objectifs ======================= */
+.objectives { display: grid; gap: 16px; }
+.objective-head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: var(--ink-700);
+}
+.objective-head b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.objective-track {
+  position: relative; height: 12px; background: #eef0f8;
+  border-radius: var(--r-full); overflow: hidden;
+}
+.objective-fill {
+  height: 100%; border-radius: var(--r-full); min-width: 2px;
+  transition: width .3s; background: var(--primary);
+}
+.objective-fill.ok { background: #16a34a; }
+.objective-fill.warn { background: #d97706; }
+.objective-fill.danger { background: #dc2626; }
+.objective-target {
+  position: absolute; top: 0; bottom: 0; width: 2px;
+  background: rgba(15, 23, 42, .5);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .65);
+}
+.objective-hint { margin-top: 4px; }
+
 /* ======================= Onglets ======================= */
 .tabs {
   display: flex; gap: 4px; flex-wrap: wrap; align-items: center;

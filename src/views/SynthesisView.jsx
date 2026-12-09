@@ -1,12 +1,17 @@
+import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Badge, Bars, Card, Kpi, LineChart } from '../components/ui'
 import WeeklyStats from '../components/WeeklyStats'
+import Objectives from '../components/Objectives'
 import { MONTHS, STATUS_LABEL, TESTS, rubricsForTest, testMax } from '../lib/constants'
 import {
-  band, diagnose, genderCounts, genderPerf, recMastery, recScore, recStatus, schoolById, schoolMonthAvg,
-  studentsOf, testData, testStats, visibleSchools,
+  aggregateStats, band, diagnose, genderCounts, genderPerf, recMastery, recScore, recStatus,
+  rubricAverages, schoolById, schoolTestSolutions, studentsOf, testData, testStats, visibleSchools,
 } from '../lib/compute'
 import { downloadFile, toCSV, studentDisplayName } from '../lib/utils'
+
+const testOptionLabel = (t) => (t.k === 'S4' ? 'Grand Test (S4)' : `${t.label} — ${t.desc.split(' — ')[0]}`)
+const testTitle = (k) => (k === 'S4' ? 'Grand Test' : `Test ${k}`)
 
 export default function SynthesisView() {
   const { db, session, ui, setUI } = useApp()
@@ -17,6 +22,8 @@ export default function SynthesisView() {
     : (schools.some((s) => s.id === ui.synSchool) ? ui.synSchool : schools[0]?.id)
   const school = schoolById(db, sid)
   const month = isSchoolUser ? 'Décembre' : ui.synMonth
+  const [testSel, setTestSel] = useState('all')
+  const testObj = TESTS.find((t) => t.k === testSel) || null
 
   const directorUser = db.users.find((u) => u.role === 'director' && (u.schoolId === sid || u.scope === sid)) || null
   const operatorUser = db.users.find((u) => u.role === 'operator' && (u.schoolId === sid || u.scope === sid)) || null
@@ -33,14 +40,27 @@ export default function SynthesisView() {
 
   const students = studentsOf(db, sid)
   const diag = diagnose(db, sid, month)
+  const reference = testObj ? testObj.k : diag.reference
+  const refLabel = testTitle(reference)
+  const refStats = testStats(db, sid, month, reference)
+  const goals = aggregateStats(db, [school], month, testObj ? testObj.k : null)
   const gt = testStats(db, sid, month, 'S4')
   const hebdo = TESTS.slice(0, 3).map((t) => testStats(db, sid, month, t.k))
   const weekly = TESTS.map((t) => ({ k: t.k, ...testStats(db, sid, month, t.k) }))
-  const reference = diag.reference
+  const weeklyRows = testObj ? weekly.filter((r) => r.k === testObj.k) : weekly
   const data = testData(db, sid, month, reference)
-  const avg = schoolMonthAvg(db, sid, month)
+  const avg = goals.avg
   const gCount = genderCounts(students)
   const gPerf = genderPerf(db, students, sid, month, reference)
+  const ra = testObj ? rubricAverages(db, sid, month, reference) : diag.ra
+  const needList = testObj
+    ? students.filter((st) => {
+      const rec = data[st.id]
+      if (!rec || rec.absent) return true
+      return !recMastery(db, rec, reference).total
+    })
+    : diag.need
+  const acts = testObj ? schoolTestSolutions(db, sid, month, reference) : diag.acts
 
   const exportJSON = () => {
     downloadFile(`ecole_${school.name.replace(/[^\w-]/g, '_')}.json`, JSON.stringify({
@@ -84,21 +104,42 @@ export default function SynthesisView() {
             </select>
           </>
         )}
+        {' · '}Test Hebdomadaire :{' '}
+        <select value={testSel} onChange={(e) => setTestSel(e.target.value)}>
+          <option value="all">Tous les tests</option>
+          {TESTS.map((t) => <option key={t.k} value={t.k}>{testOptionLabel(t)}</option>)}
+        </select>
       </p>
 
-      <div className="grid-4" style={{ marginBottom: 16 }}>
-        <Kpi label="Moyenne du mois" value={`${avg} %`} hint={avg ? band(db, avg).label : '—'} />
-        <Kpi label="Élèves" value={students.length} hint={`F: ${gCount.F} · M: ${gCount.M}${gCount.other ? ` · NR: ${gCount.other}` : ''}`} />
-        <Kpi label="Grand Test" value={gt.scored ? `${gt.avg} %` : '—'} hint={`${gt.done}/${gt.total} notés`} />
-        <Kpi label="À remédier" value={diag.need.length} />
-      </div>
+      {testObj ? (
+        <div className="grid-4" style={{ marginBottom: 16 }}>
+          <Kpi label={`Moyenne ${refLabel}`} value={`${refStats.avg} %`} hint={refStats.avg ? band(db, refStats.avg).label : '—'} />
+          <Kpi label="Élèves" value={students.length} hint={`F: ${gCount.F} · M: ${gCount.M}${gCount.other ? ` · NR: ${gCount.other}` : ''}`} />
+          <Kpi label="Copies complètes" value={`${refStats.done} / ${refStats.total}`} hint={`${refStats.partial} partielle(s) · ${refStats.absent} absent(s)`} />
+          <Kpi label="À remédier" value={needList.length} />
+        </div>
+      ) : (
+        <div className="grid-4" style={{ marginBottom: 16 }}>
+          <Kpi label="Moyenne du mois" value={`${avg} %`} hint={avg ? band(db, avg).label : '—'} />
+          <Kpi label="Élèves" value={students.length} hint={`F: ${gCount.F} · M: ${gCount.M}${gCount.other ? ` · NR: ${gCount.other}` : ''}`} />
+          <Kpi label="Grand Test" value={gt.scored ? `${gt.avg} %` : '—'} hint={`${gt.done}/${gt.total} notés`} />
+          <Kpi label="À remédier" value={diag.need.length} />
+        </div>
+      )}
 
-      <WeeklyStats
-        rows={weekly}
-        note={`École : ${school.name} · Mois : ${month}. Moyennes calculées sur les copies complètes, hors élèves absents.`}
+      <Objectives
+        stats={goals}
+        title={`Objectifs de l’école — ${testObj ? testOptionLabel(testObj) : 'tous les tests'} · ${month}`}
+        note={`${school.name} · ${students.length} élève(s). Les barres comparent la réalisation aux cibles de la campagne.`}
       />
 
-      <Card title={`Répartition par genre — ${reference === 'S4' ? 'Grand Test' : `Test ${reference}`}`}>
+      <WeeklyStats
+        rows={weeklyRows}
+        title={`Statistiques ${testObj ? 'du test sélectionné' : 'par semaine et par domaine'}`}
+        note={`École : ${school.name} · Mois : ${month}${testObj ? ` · Test : ${testOptionLabel(testObj)}` : ''}. Moyennes calculées sur les copies complètes, hors élèves absents.`}
+      />
+
+      <Card title={`Répartition par genre — ${refLabel}`}>
         <div className="grid-4">
           <Kpi label="Filles" value={gCount.F} hint={`${students.length ? Math.round((gCount.F / students.length) * 100) : 0} %`} />
           <Kpi label="Garçons" value={gCount.M} hint={`${students.length ? Math.round((gCount.M / students.length) * 100) : 0} %`} />
@@ -107,19 +148,25 @@ export default function SynthesisView() {
         </div>
       </Card>
 
-      <div className="grid-2">
-        <Card title="Évolution hebdomadaire vs Grand Test">
-          <LineChart
-            labels={TESTS.map((t) => t.label)}
-            series={[{ name: 'Moyenne de l’école', color: '#1d4ed8', values: [...hebdo.map((c) => c.avg), gt.avg] }]}
-          />
+      {testObj ? (
+        <Card title={`Maîtrise des rubriques — ${refLabel}`}>
+          <Bars items={rubricsForTest(reference).map((r) => ({ label: r.short, value: ra[r.k]?.avg || 0, color: r.k.endsWith('C') ? '#3b82f6' : '#1d4ed8' }))} />
         </Card>
-        <Card title={`Maîtrise des rubriques (test : ${reference})`}>
-          <Bars items={rubricsForTest(reference).map((r) => ({ label: r.short, value: diag.ra[r.k]?.avg || 0, color: r.k.endsWith('C') ? '#3b82f6' : '#1d4ed8' }))} />
-        </Card>
-      </div>
+      ) : (
+        <div className="grid-2">
+          <Card title="Évolution hebdomadaire vs Grand Test">
+            <LineChart
+              labels={TESTS.map((t) => t.label)}
+              series={[{ name: 'Moyenne de l’école', color: '#1d4ed8', values: [...hebdo.map((c) => c.avg), gt.avg] }]}
+            />
+          </Card>
+          <Card title={`Maîtrise des rubriques (test : ${reference})`}>
+            <Bars items={rubricsForTest(reference).map((r) => ({ label: r.short, value: diag.ra[r.k]?.avg || 0, color: r.k.endsWith('C') ? '#3b82f6' : '#1d4ed8' }))} />
+          </Card>
+        </div>
+      )}
 
-      <Card title={`Détail des élèves — ${reference === 'S4' ? 'Grand Test' : `Test ${reference}`}`}>
+      <Card title={`Détail des élèves — ${refLabel}`}>
         {students.length ? (
           <div className="table-wrap">
             <table>
@@ -148,19 +195,19 @@ export default function SynthesisView() {
         ) : <div className="empty">Aucun élève. Ajoutez la liste dans « Mes élèves ».</div>}
       </Card>
 
-      <Card title="Groupe de besoin — élèves à remédier" actions={
+      <Card title={`Groupe de besoin — ${testObj ? refLabel : 'élèves à remédier'}`} actions={
         <div className="row no-print">
           <button className="btn" onClick={exportJSON}>⬇ Exporter mon école (.json)</button>
           <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
           <button className="btn" onClick={() => window.print()}>🖨 Imprimer / PDF</button>
         </div>
       }>
-        {diag.need.length ? (
-          <div className="row">{diag.need.map((st) => <Badge key={st.id} tone="danger">{studentDisplayName(st)}</Badge>)}</div>
+        {needList.length ? (
+          <div className="row">{needList.map((st) => <Badge key={st.id} tone="danger">{studentDisplayName(st)}</Badge>)}</div>
         ) : <p className="mini">Aucun élève identifié comme étant en besoin de remédiation.</p>}
         <h3 style={{ marginTop: 16 }}>Diagnostic automatique</h3>
-        <ol>{diag.acts.map((a, i) => <li key={i} style={{ marginBottom: 6 }}>{a}</li>)}</ol>
-        {diag.strengths.length > 0 && <p className="mini"><b>Points forts :</b> {diag.strengths.join(' · ')}</p>}
+        <ol>{acts.map((a, i) => <li key={i} style={{ marginBottom: 6 }}>{a}</li>)}</ol>
+        {!testObj && diag.strengths.length > 0 && <p className="mini"><b>Points forts :</b> {diag.strengths.join(' · ')}</p>}
       </Card>
     </>
   )

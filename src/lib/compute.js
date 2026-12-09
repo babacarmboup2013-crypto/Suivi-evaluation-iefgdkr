@@ -144,9 +144,9 @@ export function genderPerf(db, students, sid, month, test) {
 export function globalGenderStats(db, schools, month, test = null) {
   const tests = test ? [test] : TESTS.map((t) => t.k)
   const base = {
-    M: { n: 0, scored: 0, sum: 0, avg: 0 },
-    F: { n: 0, scored: 0, sum: 0, avg: 0 },
-    other: { n: 0, scored: 0, sum: 0, avg: 0 },
+    M: { n: 0, scored: 0, pctSum: 0, avg: 0 },
+    F: { n: 0, scored: 0, pctSum: 0, avg: 0 },
+    other: { n: 0, scored: 0, pctSum: 0, avg: 0 },
   }
   schools.forEach((school) => {
     const sts = studentsOf(db, school.id)
@@ -155,16 +155,48 @@ export function globalGenderStats(db, schools, month, test = null) {
       ;['M', 'F', 'other'].forEach((k) => {
         base[k].n += gp[k].n
         base[k].scored += gp[k].scored
-        base[k].sum += gp[k].sum
+        // Moyenne pondérée par le nombre de copies de chaque test.
+        base[k].pctSum += gp[k].avg * gp[k].scored
       })
     })
   })
   ;['M', 'F', 'other'].forEach((k) => {
-    base[k].avg = base[k].scored
-      ? Math.round((base[k].sum / base[k].scored / TESTS.reduce((s, t) => s + testMax(t.k), 0)) * 100)
-      : 0
+    base[k].avg = base[k].scored ? Math.round(base[k].pctSum / base[k].scored) : 0
   })
   return base
+}
+
+// Agrégat consolidé (saisies + performance + maîtrise) pour un test donné,
+// ou pour l'ensemble des tests du mois quand `test` est null.
+export function aggregateStats(db, schools, month, test = null) {
+  const tests = test ? [test] : TESTS.map((t) => t.k)
+  const out = {
+    todo: 0, partial: 0, done: 0, absent: 0, total: 0,
+    scoreSum: 0, scored: 0, pctSum: 0, avg: 0, mastered: 0, masteryRate: 0,
+  }
+  schools.forEach((school) => {
+    const students = studentsOf(db, school.id)
+    tests.forEach((tk) => {
+      const c = testStats(db, school.id, month, tk)
+      out.todo += c.todo
+      out.partial += c.partial
+      out.done += c.done
+      out.absent += c.absent
+      out.total += c.total
+      out.scoreSum += c.scoreSum
+      out.scored += c.scored
+      out.pctSum += c.avg * c.scored
+      const data = testData(db, school.id, month, tk)
+      students.forEach((student) => {
+        const rec = data[student.id]
+        const score = recScore(rec, tk)
+        if (score.complete && !rec?.absent && recMastery(db, rec, tk).total) out.mastered += 1
+      })
+    })
+  })
+  out.avg = out.scored ? Math.round(out.pctSum / out.scored) : 0
+  out.masteryRate = out.scored ? Math.round((out.mastered / out.scored) * 100) : 0
+  return out
 }
 
 export function globalStats(db, schools, month) {
