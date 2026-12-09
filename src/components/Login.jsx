@@ -90,7 +90,6 @@ export default function Login() {
                   id="login-email"
                   type="email"
                   inputMode="email"
-                  placeholder="prenom.nom@education.sn"
                   aria-label="E-mail professionnel"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setError('') }}
