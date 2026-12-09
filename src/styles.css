@@ -785,6 +785,7 @@ tbody tr:hover { background: var(--soft); }
   background: #fff; border-radius: 14px; width: 100%; max-width: 560px;
   max-height: 88vh; overflow: auto; box-shadow: var(--shadow-lg);
 }
+.modal.wide { max-width: 1000px; }
 .modal-head {
   padding: 18px 22px; border-bottom: 1px solid var(--line);
   font-weight: 700; font-size: 15px; letter-spacing: -.01em; color: var(--ink);

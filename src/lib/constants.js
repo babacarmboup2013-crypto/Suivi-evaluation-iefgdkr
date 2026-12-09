@@ -134,27 +134,24 @@ export const PV_STATUS = {
 
 const ADMIN_NAV = [
   ['dashboard', '🧭', 'Tableau de bord'],
-  ['global', '📊', 'Synthèse globale'],
+  ['syntheses', '📊', 'Synthèses'],
   ['schools', '🏫', 'Écoles'],
   ['supervision', '✅', 'Supervision des saisies'],
-  ['synthesis', '🏫', 'Synthèse par école'],
   ['cells', '📋', 'Cellules CAP'],
   ['exports', '⇄', 'Exports'],
   ['factures', '📄', 'Fiches PDF'],
 ]
 
-// Les cinq rubriques autorisées pour un administrateur principal du BEXCO.
-const ADMIN_RESTRICTED_NAV = ADMIN_NAV.slice(0, 5)
+// Les quatre rubriques autorisées pour un administrateur principal du BEXCO.
+const ADMIN_RESTRICTED_NAV = ADMIN_NAV.slice(0, 4)
 
 export const NAV = {
   adminRestricted: ADMIN_RESTRICTED_NAV,
   super: [
     ['dashboard', '🧭', 'Tableau de bord'],
-    ['global', '📊', 'Synthèse globale'],
+    ['syntheses', '📊', 'Synthèses'],
     ['schools', '🏫', 'Écoles'],
-    ['students', '🧾', 'Élèves'],
     ['supervision', '✅', 'Supervision des saisies'],
-    ['synthesis', '🏫', 'Synthèse par école'],
     ['cells', '📋', 'Cellules CAP'],
     ['users', '👥', 'Utilisateurs'],
     ['journal', '📜', 'Journal d’activité'],
@@ -164,10 +161,9 @@ export const NAV = {
   ],
   principal: [
     ['dashboard', '🧭', 'Tableau de bord'],
-    ['global', '📊', 'Synthèse globale'],
+    ['syntheses', '📊', 'Synthèses'],
     ['schools', '🏫', 'Écoles'],
     ['supervision', '✅', 'Supervision des saisies'],
-    ['synthesis', '🏫', 'Synthèse par école'],
     ['cells', '📋', 'Cellules CAP'],
     ['users', '👥', 'Utilisateurs'],
     ['exports', '⇄', 'Exports'],

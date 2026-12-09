@@ -103,7 +103,7 @@ export function LineChart({ labels, series }) {
   )
 }
 
-export function Modal({ title, children, onClose, onConfirm, confirmLabel = 'Enregistrer', hideCancel = false, confirmTone = 'primary' }) {
+export function Modal({ title, children, onClose, onConfirm, confirmLabel = 'Enregistrer', hideCancel = false, confirmTone = 'primary', wide = false }) {
   const handleConfirm = () => {
     if (!onConfirm) { onClose(); return }
     Promise.resolve(onConfirm())
@@ -112,7 +112,7 @@ export function Modal({ title, children, onClose, onConfirm, confirmLabel = 'Enr
   }
   return (
     <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="modal">
+      <div className={`modal ${wide ? 'wide' : ''}`}>
         <div className="modal-head">{title}</div>
         <div className="modal-body">{children}</div>
         <div className="modal-foot">

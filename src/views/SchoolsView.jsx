@@ -5,6 +5,7 @@ import { DISTRICTS, MONTHS, SCHOOLS_40, TESTS, schoolSeedId } from '../lib/const
 import { uid, toCSV, downloadFile, studentDisplayName } from '../lib/utils'
 import { band, genderCounts, recScore, schoolMonthAvg, studentsOf, testData, testStats, visibleSchools } from '../lib/compute'
 import { canManageSchools, isGlobalRole } from '../lib/access'
+import StudentsView from './StudentsView'
 
 const empty = { name: '', district: '', director: '' }
 
@@ -91,6 +92,7 @@ export default function SchoolsView() {
   const [form, setForm] = useState(empty)
   const [modal, setModal] = useState(null)
   const [peek, setPeek] = useState(null)
+  const [studentsFor, setStudentsFor] = useState(null)
   const [q, setQ] = useState('')
   const [district, setDistrict] = useState('')
   const [dragOver, setDragOver] = useState(null)
@@ -193,21 +195,15 @@ export default function SchoolsView() {
   }
 
   const openSynthesis = (schoolId) => {
-    setUI({ ...ui, synSchool: schoolId })
+    setUI({ ...ui, synSchool: schoolId, synTab: 'school' })
     setPeek(null)
-    setView('synthesis')
+    setView('syntheses')
   }
 
   const openSupervision = (schoolId) => {
     setUI({ ...ui, supSchool: schoolId || null })
     setPeek(null)
     setView('supervision')
-  }
-
-  const openStudents = (schoolId) => {
-    setUI({ ...ui, studentsSchool: schoolId || null })
-    setPeek(null)
-    setView('students')
   }
 
   const moveSchoolToDistrict = (schoolId, targetDistrict) => {
@@ -506,8 +502,21 @@ export default function SchoolsView() {
           onClose={() => setPeek(null)}
           onOpenSynthesis={openSynthesis}
           onOpenSupervision={openSupervision}
-          onOpenStudents={session.role === 'super' ? openStudents : undefined}
+          onOpenStudents={session.role === 'super' ? (schoolId) => { setPeek(null); setStudentsFor(schoolId) } : undefined}
         />
+      )}
+
+      {studentsFor && (
+        <Modal
+          title={`Élèves — ${db.schools.find((s) => s.id === studentsFor)?.name || ''}`}
+          onClose={() => setStudentsFor(null)}
+          onConfirm={() => setStudentsFor(null)}
+          confirmLabel="Fermer"
+          hideCancel
+          wide
+        >
+          <StudentsView schoolId={studentsFor} embedded />
+        </Modal>
       )}
 
       {modal?.kind === 'edit' && target && (

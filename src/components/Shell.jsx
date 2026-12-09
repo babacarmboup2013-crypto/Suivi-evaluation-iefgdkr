@@ -10,6 +10,7 @@ import SchoolsView from '../views/SchoolsView'
 import UsersView from '../views/UsersView'
 import SettingsView from '../views/SettingsView'
 import GlobalView from '../views/GlobalView'
+import SynthesesView from '../views/SynthesesView'
 import SupervisionView from '../views/SupervisionView'
 import SynthesisView from '../views/SynthesisView'
 import FacturesView from '../views/FacturesView'
@@ -26,6 +27,7 @@ const VIEWS = {
   users: UsersView,
   settings: SettingsView,
   global: GlobalView,
+  syntheses: SynthesesView,
   supervision: SupervisionView,
   synthesis: SynthesisView,
   factures: FacturesView,
@@ -44,6 +46,7 @@ const ICONS = {
   schools: 'bx-buildings',
   users: 'bx-group',
   global: 'bx-bar-chart-alt-2',
+  syntheses: 'bx-bar-chart-alt-2',
   exports: 'bx-transfer-alt',
   settings: 'bx-cog',
   supervision: 'bx-check-shield',
