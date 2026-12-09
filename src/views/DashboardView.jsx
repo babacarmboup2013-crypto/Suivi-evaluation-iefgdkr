@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
-import { Card, Kpi } from '../components/ui'
+import { Badge, Card, Kpi } from '../components/ui'
 import { BarChart, DonutChart, GENRE_COLORS, Pyramid, RankedBars } from '../components/charts'
-import { DISTRICTS } from '../lib/constants'
-import { genderCounts, studentsOf, visibleSchools } from '../lib/compute'
+import { DISTRICTS, MONTHS } from '../lib/constants'
+import { aggregateStats, band, genderCounts, studentsOf, visibleSchools } from '../lib/compute'
 import { downloadFile, fmt, toCSV } from '../lib/utils'
 
 const share = (n, total) => (total ? Math.round((n / total) * 100) : 0)
@@ -72,11 +72,12 @@ function GenderLegend() {
 }
 
 export default function DashboardView() {
-  const { db, session } = useApp()
+  const { db, session, ui, setUI } = useApp()
   const schools = visibleSchools(db, session)
   const [district, setDistrict] = useState('')
   const [q, setQ] = useState('')
   const [sort, setSort] = useState('total')
+  const [rankBy, setRankBy] = useState('avg')
 
   const qn = q.trim().toLowerCase()
   const rows = schools
@@ -125,6 +126,29 @@ export default function DashboardView() {
     .sort((a, b) => b.total - a.total)
     .map((d) => ({ ...d, label: d.name }))
 
+  // Classement des districts sur les résultats du mois affiché.
+  const rankMonth = ui.synMonth
+  const districtRanks = districtRows
+    .map((d) => {
+      const list = rows.filter((r) => r.district === d.name)
+      const perf = aggregateStats(db, list, rankMonth)
+      return {
+        ...d,
+        avg: perf.avg,
+        scored: perf.scored,
+        done: perf.done,
+        slots: perf.total,
+        masteryRate: perf.masteryRate,
+      }
+    })
+    .sort((a, b) => {
+      if (rankBy === 'total') return b.total - a.total || a.name.localeCompare(b.name, 'fr')
+      if (!a.scored && !b.scored) return b.total - a.total || a.name.localeCompare(b.name, 'fr')
+      if (!a.scored) return 1
+      if (!b.scored) return -1
+      return b.avg - a.avg || b.total - a.total || a.name.localeCompare(b.name, 'fr')
+    })
+
   const topSchools = sortedRows.filter((r) => r.total > 0).slice(0, 8)
   const topSchoolsMax = Math.max(1, ...topSchools.map((s) => s.total))
 
@@ -163,6 +187,19 @@ export default function DashboardView() {
       ['TOTAL', rows.length, totals.F, totals.M, totals.other, totals.total, share(totals.F, totals.total)],
     ]
     downloadFile('candidats_par_district.csv', toCSV(data), 'text/csv;charset=utf-8')
+  }
+
+  const exportDistrictRanking = () => {
+    const data = [['Rang', 'District', 'Écoles', 'Élèves', 'Moyenne %', 'Palier', 'Copies complètes', 'Taux de maîtrise %']]
+    districtRanks.forEach((d, i) => {
+      const level = d.scored ? band(db, d.avg) : null
+      data.push([
+        i + 1, d.name, d.schools, d.total,
+        d.scored ? d.avg : '', level ? level.label : 'Non saisi',
+        `${d.done} / ${d.slots}`, d.scored ? d.masteryRate : '',
+      ])
+    })
+    downloadFile(`classement_districts_${rankMonth}.csv`, toCSV(data), 'text/csv;charset=utf-8')
   }
 
   const reset = () => { setDistrict(''); setQ(''); setSort('total') }
@@ -308,6 +345,67 @@ export default function DashboardView() {
             </table>
           </div>
         ) : <div className="empty"><i className="bx bx-bar-chart-alt-2 empty-icon" aria-hidden="true" />Aucun candidat pour ces filtres.</div>}
+      </Card>
+
+      <Card
+        title={`Classement des districts — ${rankMonth}`}
+        icon="bx-trophy"
+        tone="amber"
+        actions={<button className="btn" onClick={exportDistrictRanking}><i className="bx bx-download" aria-hidden="true" /> Export CSV</button>}
+      >
+        <div className="grid-4 form-row" style={{ marginBottom: 10 }}>
+          <label className="field"><span>Mois des résultats</span>
+            <select value={rankMonth} onChange={(e) => setUI({ ...ui, synMonth: e.target.value })}>
+              {MONTHS.map((m) => <option key={m}>{m}</option>)}
+            </select>
+          </label>
+          <label className="field"><span>Classer par</span>
+            <select value={rankBy} onChange={(e) => setRankBy(e.target.value)}>
+              <option value="avg">Moyenne générale</option>
+              <option value="total">Effectif des élèves</option>
+            </select>
+          </label>
+        </div>
+        {districtRanks.length ? (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style={{ width: 56 }}>Rang</th>
+                  <th>District</th>
+                  <th className="num">Écoles</th>
+                  <th className="num">Élèves</th>
+                  <th className="num">Moyenne</th>
+                  <th>Palier</th>
+                  <th className="num">Copies complètes</th>
+                  <th className="num">Maîtrise</th>
+                </tr>
+              </thead>
+              <tbody>
+                {districtRanks.map((d, i) => {
+                  const level = d.scored ? band(db, d.avg) : null
+                  return (
+                    <tr key={d.name}>
+                      <td><Badge tone={i === 0 ? 'ok' : i < 3 ? 'info' : ''}>{i + 1}</Badge></td>
+                      <td><b>{d.name}</b></td>
+                      <td className="num">{d.schools}</td>
+                      <td className="num">{d.total}</td>
+                      <td className="num"><b>{d.scored ? `${d.avg} %` : '—'}</b></td>
+                      <td>{level ? <Badge tone={level.cls}>{level.label}</Badge> : <Badge>Non saisi</Badge>}</td>
+                      <td className="num">{d.done} / {d.slots}</td>
+                      <td className="num">{d.scored ? `${d.masteryRate} %` : '—'}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : <div className="empty"><i className="bx bx-bar-chart-alt-2 empty-icon" aria-hidden="true" />Aucun district à classer pour ces filtres.</div>}
+        <p className="mini" style={{ marginTop: 8 }}>
+          {rankBy === 'avg'
+            ? `Classement des districts affichés, de la meilleure moyenne à la plus faible pour ${rankMonth}.`
+            : `Classement des districts affichés, du plus grand effectif au plus petit.`}
+        </p>
       </Card>
 
       <Card
