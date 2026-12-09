@@ -12,7 +12,7 @@ import { deepClone, downloadFile, mergeInto, toCSV, studentDisplayName } from '.
 export default function SupervisionView() {
   const { db, session, updateDB, ui, setUI, toast } = useApp()
   const [report, setReport] = useState(null) // { sid, month, test }
-  const [confirmAll, setConfirmAll] = useState(false)
+  const [validateTarget, setValidateTarget] = useState(null) // test à valider en masse
   const [includeEmpty, setIncludeEmpty] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetTest, setResetTest] = useState('all')
@@ -104,47 +104,56 @@ export default function SupervisionView() {
     return true
   })
 
-  // Préparation de la validation globale : tous les tests encore ouverts
-  // des écoles affichées. Les tests sans saisie ne sont inclus que sur demande.
-  const bulkOpen = []
-  let alreadyLockedTests = 0
-  filtered.forEach((s) => {
-    TESTS.forEach((t) => {
-      if (isLocked(db, s.id, month, t.k)) { alreadyLockedTests += 1; return }
-      const c = testStats(db, s.id, month, t.k)
-      const hasData = c.done + c.partial + c.absent > 0
-      bulkOpen.push({ sid: s.id, test: t.k, hasData, done: c.done, total: c.total })
+  // Validation d'une semaine (test) pour toutes les écoles affichées.
+  // Les écoles sans saisie ne sont verrouillées que sur demande.
+  const validateLabel = validateTarget
+    ? (TESTS.find((t) => t.k === validateTarget)?.label || validateTarget)
+    : ''
+  const validateRows = validateTarget
+    ? filtered.map((s) => {
+      const c = testStats(db, s.id, month, validateTarget)
+      return {
+        sid: s.id,
+        locked: isLocked(db, s.id, month, validateTarget),
+        hasData: c.done + c.partial + c.absent > 0,
+        done: c.done,
+        total: c.total,
+      }
     })
-  })
-  const bulkWithData = bulkOpen.filter((e) => e.hasData)
-  const bulkPlan = includeEmpty ? bulkOpen : bulkWithData
-  const bulkSchools = new Set(bulkPlan.map((e) => e.sid)).size
+    : []
+  const validateOpen = validateRows.filter((r) => !r.locked)
+  const validateWithData = validateOpen.filter((r) => r.hasData)
+  const validatePlan = includeEmpty ? validateOpen : validateWithData
+  const validateAlready = validateRows.filter((r) => r.locked).length
 
-  const validateAll = () => {
-    if (!bulkPlan.length) {
-      toast('Aucune saisie à valider pour ce périmètre', 'warn')
-      setConfirmAll(false)
-      return
-    }
-    const schoolCount = new Set(bulkPlan.map((e) => e.sid)).size
-    const perTest = TESTS.map((t) => `${t.label}: ${bulkPlan.filter((e) => e.test === t.k).length}`).join(' · ')
-    updateDB((d) => {
-      bulkPlan.forEach(({ sid, test }) => {
-        d.locks[sid] = d.locks[sid] || {}
-        d.locks[sid][month] = d.locks[sid][month] || {}
-        d.locks[sid][month][test] = true
-      })
-    }, {
-      action: 'grades.validate_all',
-      detail: `${month} · ${bulkPlan.length} test(s) validé(s) sur ${schoolCount} école(s) — ${perTest}`,
-    })
-    toast(`Validation globale effectuée : ${bulkPlan.length} test(s) sur ${schoolCount} école(s)`, 'ok')
+  const openValidate = (test) => {
     setIncludeEmpty(false)
-    setConfirmAll(false)
+    setValidateTarget(test)
   }
 
-  // Réinitialisation des saisies : un seul bouton pour effacer les notes,
-  // les absences et (au choix) les verrous du périmètre affiché.
+  const validateWeek = () => {
+    if (!validatePlan.length) {
+      toast('Aucune saisie à valider pour cette semaine', 'warn')
+      setValidateTarget(null)
+      return
+    }
+    updateDB((d) => {
+      validatePlan.forEach(({ sid }) => {
+        d.locks[sid] = d.locks[sid] || {}
+        d.locks[sid][month] = d.locks[sid][month] || {}
+        d.locks[sid][month][validateTarget] = true
+      })
+    }, {
+      action: 'grades.validate_week',
+      detail: `${month} · ${validateLabel} · ${validatePlan.length}/${validateRows.length} école(s) validée(s)`,
+    })
+    toast(`Saisie ${validateLabel} validée : ${validatePlan.length} école(s)`, 'ok')
+    setIncludeEmpty(false)
+    setValidateTarget(null)
+  }
+
+  // Réinitialisation des saisies : un bouton devant chaque semaine pour
+  // effacer les notes, les absences et (au choix) les verrous du test.
   const canReset = !isSchoolUser && !isRestrictedAdmin(session)
   const resetTests = resetTest === 'all' ? TESTS.map((t) => t.k) : [resetTest]
   let resetValues = 0
@@ -163,8 +172,8 @@ export default function SupervisionView() {
     })
   })
 
-  const openReset = () => {
-    setResetTest('all')
+  const openReset = (test = 'all') => {
+    setResetTest(test)
     setKeepLocks(false)
     setConfirmReset(true)
   }
@@ -264,8 +273,6 @@ export default function SupervisionView() {
       <Card title={`État d’avancement — ${month}`} actions={
         <>
           {!isSchoolUser && <FileButton label="⬆ Fusionner un fichier école (.json)" accept=".json,application/json" onFile={mergeFile} />}
-          <button className="btn primary" onClick={() => { setIncludeEmpty(false); setConfirmAll(true) }}>✓ Valider toutes les saisies</button>
-          {canReset && <button className="btn danger" onClick={openReset}>♻ Réinitialiser les saisies</button>}
           <button className="btn" onClick={exportCSV}>⬇ Export CSV</button>
         </>
       }>
@@ -286,7 +293,41 @@ export default function SupervisionView() {
               <thead>
                 <tr>
                   <th>École</th><th>Élèves</th><th>F/M</th>
-                  {TESTS.map((t) => <th key={t.k} className="num">{t.label}</th>)}
+                  {TESTS.map((t) => {
+                    const withData = filtered.filter((s) => {
+                      const c = testStats(db, s.id, month, t.k)
+                      return c.done + c.partial + c.absent > 0
+                    }).length
+                    const locked = filtered.filter((s) => isLocked(db, s.id, month, t.k)).length
+                    return (
+                      <th key={t.k} className="num" style={{ minWidth: 150, verticalAlign: 'top' }}>
+                        <div>{t.label}</div>
+                        <div className="mini">{withData}/{filtered.length} école(s) · {locked} validée(s)</div>
+                        <div style={{ display: 'grid', gap: 4, marginTop: 6 }}>
+                          <button
+                            type="button"
+                            className="btn sm primary"
+                            style={{ whiteSpace: 'nowrap', padding: '4px 6px', fontSize: 11, letterSpacing: 0, textTransform: 'none' }}
+                            title={`Valider la saisie ${t.label} pour les écoles affichées`}
+                            onClick={() => openValidate(t.k)}
+                          >
+                            ✓ Valider la saisie
+                          </button>
+                          {canReset && (
+                            <button
+                              type="button"
+                              className="btn sm danger"
+                              style={{ whiteSpace: 'nowrap', padding: '4px 6px', fontSize: 11, letterSpacing: 0, textTransform: 'none' }}
+                              title={`Réinitialiser la saisie ${t.label} pour les écoles affichées`}
+                              onClick={() => openReset(t.k)}
+                            >
+                              ♻ Réinitialiser la saisie
+                            </button>
+                          )}
+                        </div>
+                      </th>
+                    )
+                  })}
                 </tr>
               </thead>
               <tbody>
@@ -318,26 +359,29 @@ export default function SupervisionView() {
             </table>
           </div>
         ) : <div className="empty">Aucune école visible.</div>}
-        <p className="mini" style={{ marginTop: 10 }}>✓ valide (verrouille) la saisie du test ; 🔓 déverrouille ; 📋 affiche la synthèse individuelle de tous les élèves de l’école pour le test sélectionné.</p>
+        <p className="mini" style={{ marginTop: 10 }}>
+          ✓ Valider la saisie / ♻ Réinitialiser la saisie, en tête de chaque semaine,
+          agissent sur toutes les écoles affichées pour cette semaine.
+          Dans chaque case : 📋 ouvre la synthèse individuelle, ✓ valide et 🔓 déverrouille l’école.
+        </p>
       </Card>
 
       {report && <TestReportModal db={db} report={report} onClose={() => setReport(null)} />}
 
-      {confirmAll && (
+      {validateTarget && (
         <Modal
-          title={`Valider toutes les saisies — ${month}`}
-          onClose={() => { setIncludeEmpty(false); setConfirmAll(false) }}
-          onConfirm={validateAll}
-          confirmLabel={bulkPlan.length ? `Valider ${bulkPlan.length} test(s)` : 'Fermer'}
+          title={`Valider la saisie — ${validateLabel} — ${month}`}
+          onClose={() => { setIncludeEmpty(false); setValidateTarget(null) }}
+          onConfirm={validateWeek}
+          confirmLabel={validatePlan.length ? `Valider ${validatePlan.length} école(s)` : 'Fermer'}
         >
           <p>
-            Périmètre : <b>{filtered.length} école(s)</b> affichée(s) · <b>{bulkPlan.length} test(s)</b> à valider
-            {bulkSchools ? ` sur ${bulkSchools} école(s)` : ''}.
+            Semaine <b>{validateLabel}</b> · <b>{filtered.length} école(s)</b> affichée(s).
           </p>
           <ul className="mini" style={{ margin: '8px 0 12px', paddingLeft: 18 }}>
-            <li><b>{bulkWithData.length}</b> test(s) avec des notes ou des absences ;</li>
-            <li><b>{bulkOpen.length - bulkWithData.length}</b> test(s) sans aucune saisie {includeEmpty ? '(inclus dans la validation)' : '(laissés ouverts)'} ;</li>
-            <li><b>{alreadyLockedTests}</b> test(s) déjà verrouillé(s), non modifiés.</li>
+            <li><b>{validateWithData.length}</b> école(s) avec des notes ou des absences ;</li>
+            <li><b>{validateOpen.length - validateWithData.length}</b> école(s) sans aucune saisie {includeEmpty ? '(incluses dans la validation)' : '(laissées ouvertes)'} ;</li>
+            <li><b>{validateAlready}</b> école(s) déjà verrouillée(s), non modifiées.</li>
           </ul>
           <label className="row" style={{ gap: 8, marginBottom: 10 }}>
             <input
@@ -345,11 +389,11 @@ export default function SupervisionView() {
               checked={includeEmpty}
               onChange={(e) => setIncludeEmpty(e.target.checked)}
             />
-            <span>Verrouiller aussi les tests sans aucune saisie</span>
+            <span>Verrouiller aussi les écoles sans aucune saisie</span>
           </label>
           <div className="note warn">
-            Après validation, les directeurs et opérateurs ne pourront plus modifier ces tests.
-            Un test peut être déverrouillé individuellement avec le bouton 🔓.
+            Après validation, les directeurs et opérateurs ne pourront plus modifier cette semaine.
+            Une école peut être déverrouillée individuellement avec le bouton 🔓.
           </div>
         </Modal>
       )}

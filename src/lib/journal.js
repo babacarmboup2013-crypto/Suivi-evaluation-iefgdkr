@@ -41,6 +41,7 @@ export const JOURNAL_ACTIONS = {
 
   'grades.validate': { kind: 'grades', label: 'Saisie validée', tone: 'ok', icon: 'bx-check-shield' },
   'grades.validate_all': { kind: 'grades', label: 'Saisies validées en masse', tone: 'ok', icon: 'bx-check-double' },
+  'grades.validate_week': { kind: 'grades', label: 'Saisie de la semaine validée', tone: 'ok', icon: 'bx-check-double' },
   'grades.lock': { kind: 'grades', label: 'Verrouillage des notes', tone: 'warn', icon: 'bx-lock-alt' },
   'grades.unlock': { kind: 'grades', label: 'Déverrouillage des notes', tone: 'warn', icon: 'bx-lock-open-alt' },
   'grades.clear': { kind: 'grades', label: 'Saisies réinitialisées', tone: 'danger', icon: 'bx-trash' },
