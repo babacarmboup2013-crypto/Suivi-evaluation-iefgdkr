@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { Card, FileButton, Modal } from '../components/ui'
-import { schoolById, studentsOf, genderCounts } from '../lib/compute'
+import { schoolById, studentsOf, genderCounts, visibleSchools } from '../lib/compute'
 import { downloadFile, parseStudents, studentDisplayName, uid } from '../lib/utils'
 
 export default function StudentsView() {
-  const { db, session, updateDB, toast } = useApp()
-  const sid = session.schoolId
+  const { db, session, updateDB, ui, setUI, toast } = useApp()
+  const isSuper = session.role === 'super'
+  const schools = visibleSchools(db, session)
+  const sid = isSuper ? (ui.studentsSchool || schools[0]?.id || '') : session.schoolId
+  const school = schoolById(db, sid)
   const students = studentsOf(db, sid)
   const emptyStudent = { prenom: '', nom: '', genre: '', naissance: '' }
   const [form, setForm] = useState(emptyStudent)
@@ -16,6 +19,7 @@ export default function StudentsView() {
   const [toDelete, setToDelete] = useState(null)
 
   const add = () => {
+    if (!sid) { toast('Sélectionnez d’abord une école', 'err'); return }
     if (!form.prenom.trim() && !form.nom.trim()) { toast('Saisissez au moins un prénom ou un nom', 'err'); return }
     updateDB((d) => {
       d.students[sid] = d.students[sid] || []
@@ -29,6 +33,7 @@ export default function StudentsView() {
   }
 
   const importStudents = (items) => {
+    if (!sid) { toast('Sélectionnez d’abord une école', 'err'); return }
     if (!items.length) { toast('Aucun élève détecté', 'err'); return }
     updateDB((d) => {
       d.students[sid] = d.students[sid] || []
@@ -47,6 +52,7 @@ export default function StudentsView() {
   }
 
   const remove = () => {
+    if (!sid || !toDelete) return
     updateDB((d) => { d.students[sid] = (d.students[sid] || []).filter((x) => x.id !== toDelete.id) }, {
       action: 'student.delete',
       detail: `${studentDisplayName(toDelete)} · ${schoolById(db, sid)?.name || ''}`,
@@ -60,8 +66,30 @@ export default function StudentsView() {
 
   return (
     <>
-      <h1>Mes élèves — {schoolById(db, sid)?.name || ''}</h1>
-      <p className="sub">Liste des élèves CM2 de votre classe. Elle alimente automatiquement toutes les grilles de saisie.</p>
+      <h1>{isSuper ? 'Élèves' : 'Mes élèves'} — {school?.name || 'Aucune école sélectionnée'}</h1>
+      <p className="sub">
+        {isSuper
+          ? 'Choisissez une école puis ajoutez, importez ou retirez ses élèves. La liste alimente automatiquement les grilles de saisie et les synthèses.'
+          : 'Liste des élèves CM2 de votre classe. Elle alimente automatiquement toutes les grilles de saisie.'}
+      </p>
+
+      {isSuper && (
+        <Card title="École à gérer">
+          <label className="field"><span>École</span>
+            <select
+              value={sid}
+              onChange={(e) => { setUI({ ...ui, studentsSchool: e.target.value }); setQ(''); setForm(emptyStudent) }}
+            >
+              {schools.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} — {s.district ?? s.zone ?? 'district non renseigné'}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!schools.length && <div className="empty">Aucune école disponible. Créez d’abord une école dans la rubrique « Écoles ».</div>}
+        </Card>
+      )}
 
       <Card title="Ajouter un élève">
         <div className="grid-4 form-row">

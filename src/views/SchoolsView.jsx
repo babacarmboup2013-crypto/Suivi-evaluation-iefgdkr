@@ -18,7 +18,7 @@ const operatorOf = (db, schoolId) => {
   return user || null
 }
 
-function SchoolPeek({ db, school, month, onClose, onOpenSynthesis, onOpenSupervision }) {
+function SchoolPeek({ db, school, month, onClose, onOpenSynthesis, onOpenSupervision, onOpenStudents }) {
   const students = studentsOf(db, school.id)
   const genders = genderCounts(students)
   const monthAvg = schoolMonthAvg(db, school.id, month)
@@ -79,6 +79,7 @@ function SchoolPeek({ db, school, month, onClose, onOpenSynthesis, onOpenSupervi
       ) : <div className="empty">Aucun élève enregistré dans cette école.</div>}
 
       <div className="row" style={{ marginTop: 12 }}>
+        {onOpenStudents && <button className="btn primary" onClick={() => onOpenStudents(school.id)}>👥 Gérer les élèves</button>}
         <button className="btn" onClick={() => onOpenSupervision(school.id)}>✅ Voir la supervision de l’école</button>
       </div>
     </Modal>
@@ -201,6 +202,12 @@ export default function SchoolsView() {
     setUI({ ...ui, supSchool: schoolId || null })
     setPeek(null)
     setView('supervision')
+  }
+
+  const openStudents = (schoolId) => {
+    setUI({ ...ui, studentsSchool: schoolId || null })
+    setPeek(null)
+    setView('students')
   }
 
   const moveSchoolToDistrict = (schoolId, targetDistrict) => {
@@ -499,6 +506,7 @@ export default function SchoolsView() {
           onClose={() => setPeek(null)}
           onOpenSynthesis={openSynthesis}
           onOpenSupervision={openSupervision}
+          onOpenStudents={session.role === 'super' ? openStudents : undefined}
         />
       )}
 

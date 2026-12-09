@@ -30,6 +30,7 @@ export function AppProvider({ children }) {
     synMonth: 'Décembre',
     synSchool: null,
     supSchool: null,
+    studentsSchool: null,
   })
   const dbRef = useRef(db)
   const sessionRef = useRef(session)

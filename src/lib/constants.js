@@ -152,6 +152,7 @@ export const NAV = {
     ['dashboard', '🧭', 'Tableau de bord'],
     ['global', '📊', 'Synthèse globale'],
     ['schools', '🏫', 'Écoles'],
+    ['students', '🧾', 'Élèves'],
     ['supervision', '✅', 'Supervision des saisies'],
     ['synthesis', '🏫', 'Synthèse par école'],
     ['cells', '📋', 'Cellules CAP'],
